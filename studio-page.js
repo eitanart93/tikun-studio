@@ -1,0 +1,35 @@
+// The 3D engraving editor as a page of its own. The same file runs in TIKUN OS and in the iPhone app;
+// transport.js is what differs: here it opens a print job, in the app it queues the design for GitHub.
+import { TEXT, send, done, close, load } from './transport.js';
+
+const SIZES = ['קטן', 'בינוני', 'גדול', 'ענק'], COLORS = ['זהב', 'כסף', 'נחושת'];
+// letters per text, the same limits the store uses for each size
+const PRODUCTS = { kupa770: { title: 'קופת צדקה 770', max: [40, 55, 70, 85] }, mikdash: { title: 'קופת צדקה "בית המקדש"', max: [55, 70, 85, 85] } };
+
+const query = new URLSearchParams(location.search);
+const saved = await load(query.get('d'));
+const product = saved?.product || query.get('p');
+const P = PRODUCTS[product];
+
+const el = (tag, props = {}, ...kids) => { const n = Object.assign(document.createElement(tag), props); n.append(...kids); return n; };
+
+if (!P) {
+  const a = el('a', { href: './', textContent: 'חזרה' });
+  if (location.pathname.startsWith('/studio/')) a.href = '/#/print';
+  document.body.append(el('p', { className: 'sp-miss' }, 'העיצוב לא נמצא. ', a));
+} else {
+  const name = el('input', { type: 'text', maxLength: 60, value: saved?.name || '', placeholder: 'לדוגמה: כהן, ירושלים', autocomplete: 'off', enterKeyHint: 'done' });
+  const qty = el('input', { type: 'number', min: 1, max: 200, value: saved?.qty || 1, inputMode: 'numeric' });
+  const fields = el('div', { className: 'sp-fields' }, el('label', {}, 'שם להזמנה', name), el('label', {}, 'כמות', qty));
+  // one id per visit: pressing again after a lost connection cannot open the job twice
+  const id = crypto.randomUUID();
+  window.TIKUN_STUDIO = {
+    product, title: P.title, rtl: true, price: 0, font: 'TaameyFrankCLM-Medium.ttf', glb: `${product}.glb`,
+    variants: SIZES.flatMap((o1, i) => COLORS.map((o2, j) => ({ id: i * 10 + j + 1, o1, o2, o3: null, price: 0, avail: true, max: P.max[i] }))),
+    app: {
+      ...TEXT, fields, state: saved?.state || null, close, done,
+      send: (d) => send({ v: 1, id, ...d, title: P.title, name: name.value.trim(), qty: Math.min(200, Math.max(1, Math.round(Number(qty.value)) || 1)), created: new Date().toISOString() }),
+    },
+  };
+  document.body.append(el('script', { src: 'tikun-studio.js' }));
+}

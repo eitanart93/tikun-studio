@@ -1,0 +1,16 @@
+import { getAuth, list, patch } from './store.js';
+import { createClient } from './github.js';
+
+let running = null;
+/** שולח את כל מה שממתין, אחד אחרי השני. כשהמפתח או הרשת לא תקינים עוצר ומחזיר את הסיבה. */
+export function flush(client) {
+  return (running ??= (async () => {
+    const auth = getAuth();
+    if (!client && !auth) return null;
+    const c = client || createClient(auth);
+    for (const d of list().filter((x) => !x.sent).reverse()) {
+      try { await c.push(d); patch(d.id, { sent: true }); } catch (e) { return e.he || 'השליחה לא הצליחה.'; }
+    }
+    return null;
+  })().finally(() => { running = null; }));
+}

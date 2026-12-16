@@ -1,0 +1,11 @@
+@font-face { font-family: "Frank TIKUN"; src: url(TaameyFrankCLM-Medium.ttf); font-display: swap; }
+html, body { margin: 0; height: 100%; background: #161c33; color: #efe6d6; }
+body { font: 400 16px/1.5 -apple-system, "SF Hebrew", "IBM Plex Sans Hebrew", system-ui, "Segoe UI", Arial, sans-serif; }
+.tkst .tkst__head h2, .tkst .tkst__ready, .tkst .tkst__grp h3 { font-family: "Frank TIKUN", serif; }
+.tkst .tkst__x { margin-top: env(safe-area-inset-top); }
+.sp-fields { display: grid; grid-template-columns: minmax(0, 1fr) 112px; gap: 12px; margin: 24px 0 0; }
+.sp-fields label { display: block; font-size: 15px; color: #c9c1b6; }
+.sp-fields input { display: block; width: 100%; height: 48px; margin-top: 6px; padding: 0 14px; box-sizing: border-box; border: 1px solid rgba(239, 230, 214, .5); border-radius: 4px; background: #fbf6e9; color: #1c2138; font-size: 17px; }
+.sp-fields input:focus-visible { outline: 2px solid #e3b07c; outline-offset: 2px; }
+.sp-miss { max-width: 34rem; margin: 20vh auto 0; padding: 0 24px; text-align: center; font-size: 18px; }
+.sp-miss a { color: #e3b07c; }
