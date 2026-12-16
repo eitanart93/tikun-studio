@@ -29,6 +29,15 @@ export function createClient({ owner, repo, token }, fetchFn = (...a) => fetch(.
       const info = await (await call(base)).json();
       if (!info.private) throw new GitHubError('המאגר ציבורי. העיצובים חייבים להישמר במאגר פרטי (Private).', 0);
     },
+    /** ההזמנות הפתוחות מהאתר. null כש-TIKUN OS עוד לא כתב אותן. */
+    async orders() {
+      const res = await call(`${base}/contents/orders.json`, { }, [404]);
+      if (res.status === 404) return null;
+      const file = await res.json();
+      const content = file.content || (await (await call(`${base}/git/blobs/${file.sha}`)).json()).content;
+      const data = JSON.parse(new TextDecoder().decode(Uint8Array.from(atob(content.replace(/\s/g, '')), (c) => c.charCodeAt(0))));
+      return Array.isArray(data.orders) ? data.orders : [];
+    },
     /** שליחה חוזרת של אותו עיצוב לא יוצרת עותק: הקובץ כבר קיים. */
     async push({ thumb, sent, error, ...design }) {
       const url = `${base}/contents/designs/${design.id}.json`;

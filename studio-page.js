@@ -7,7 +7,7 @@ const SIZES = ['קטן', 'בינוני', 'גדול', 'ענק'], COLORS = ['זה�
 const PRODUCTS = { kupa770: { title: 'קופת צדקה 770', max: [40, 55, 70, 85] }, mikdash: { title: 'קופת צדקה "בית המקדש"', max: [55, 70, 85, 85] } };
 
 const query = new URLSearchParams(location.search);
-const saved = await load(query.get('d'));
+const saved = await load(query.get('d'), query.get('o'));
 const product = saved?.product || query.get('p');
 const P = PRODUCTS[product];
 
@@ -20,15 +20,16 @@ if (!P) {
 } else {
   const name = el('input', { type: 'text', maxLength: 60, value: saved?.name || '', placeholder: 'לדוגמה: כהן, ירושלים', autocomplete: 'off', enterKeyHint: 'done' });
   const qty = el('input', { type: 'number', min: 1, max: 200, value: saved?.qty || 1, inputMode: 'numeric' });
-  const fields = el('div', { className: 'sp-fields' }, el('label', {}, 'שם להזמנה', name), el('label', {}, 'כמות', qty));
+  const order = saved?.order || null; // a store order: size, metal and quantity were bought, the texts can be fixed
+  const fields = order ? el('p', { className: 'sp-order' }, `הזמנה ${saved.orderName}${saved.name ? `, ${saved.name}` : ''}${saved.qty > 1 ? `. ${saved.qty} יחידות` : ''}`) : el('div', { className: 'sp-fields' }, el('label', {}, 'שם להזמנה', name), el('label', {}, 'כמות', qty));
   // one id per visit: pressing again after a lost connection cannot open the job twice
   const id = crypto.randomUUID();
   window.TIKUN_STUDIO = {
     product, title: P.title, rtl: true, price: 0, font: 'TaameyFrankCLM-Medium.ttf', glb: `${product}.glb`,
-    variants: SIZES.flatMap((o1, i) => COLORS.map((o2, j) => ({ id: i * 10 + j + 1, o1, o2, o3: null, price: 0, avail: true, max: P.max[i] }))),
+    variants: SIZES.flatMap((o1, i) => COLORS.map((o2, j) => ({ id: i * 10 + j + 1, o1, o2, o3: null, price: 0, avail: true, max: P.max[i] }))).filter((v) => !order || (v.o1 === saved.size && v.o2 === saved.color)),
     app: {
       ...TEXT, fields, state: saved?.state || null, close, done,
-      send: (d) => send({ v: 1, id, ...d, title: P.title, name: name.value.trim(), qty: Math.min(200, Math.max(1, Math.round(Number(qty.value)) || 1)), created: new Date().toISOString() }),
+      send: (d) => send({ v: 1, id, ...d, ...(order ? { order, orderName: saved.orderName } : {}), title: P.title, name: name.value.trim(), qty: Math.min(200, Math.max(1, Math.round(Number(qty.value)) || 1)), created: new Date().toISOString() }),
     },
   };
   document.body.append(el('script', { src: 'tikun-studio.js' }));

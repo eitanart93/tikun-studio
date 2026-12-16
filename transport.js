@@ -1,5 +1,5 @@
 // באפליקציה: העיצוב נשמר במכשיר ונשלח למאגר הפרטי, ומשם TIKUN OS מושך אותו למרכז ההדפסות.
-import { list, save } from './store.js';
+import { list, orders, save } from './store.js';
 import { flush } from './outbox.js';
 
 export const TEXT = {
@@ -13,4 +13,11 @@ export async function send(design) {
 }
 export const done = () => location.assign('./');
 export const close = () => location.assign('./');
-export const load = async (id) => list().find((d) => d.id === id) || null;
+export async function load(id, key) {
+  if (!key) return list().find((d) => d.id === id) || null;
+  const o = orders().find((x) => x.key === key);
+  if (!o) return null;
+  // תיקון שכבר נעשה כאן ועוד לא נקלט במחשב קודם למה שכתוב בהזמנה
+  const mine = list().find((d) => d.order === key);
+  return { ...o, order: o.key, orderName: o.order, state: mine?.state || o.state };
+}

@@ -1,4 +1,4 @@
-import { getAuth, list, patch } from './store.js';
+import { getAuth, list, patch, setOrders } from './store.js';
 import { createClient } from './github.js';
 
 let running = null;
@@ -11,6 +11,7 @@ export function flush(client) {
     for (const d of list().filter((x) => !x.sent).reverse()) {
       try { await c.push(d); patch(d.id, { sent: true }); } catch (e) { return e.he || 'השליחה לא הצליחה.'; }
     }
+    try { const all = await c.orders(); if (all) setOrders(all); } catch (e) { return e.he || 'לא הצלחנו לקרוא את ההזמנות מהאתר.'; }
     return null;
   })().finally(() => { running = null; }));
 }

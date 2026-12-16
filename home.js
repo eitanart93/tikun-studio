@@ -1,4 +1,4 @@
-import { getAuth, setAuth, list, remove } from './store.js';
+import { getAuth, setAuth, list, orders, remove } from './store.js';
 import { createClient } from './github.js';
 import { flush } from './outbox.js';
 
@@ -25,6 +25,22 @@ function row(d) {
         h('span', {},
           h('button', { className: 'text', onclick: () => location.assign(`studio.html?d=${d.id}`) }, 'עותק לעריכה'), ' ',
           h('button', { className: 'text', onclick: () => askRemove(d) }, 'מחיקה')))));
+}
+
+const BOX = { kupa770: 'קופת 770', mikdash: 'בית המקדש' };
+const METAL = { 'זהב': 'gold', 'כסף': 'silver', 'נחושת': 'copper' };
+const STATE = { ready: ['sent', 'קובץ ההדפסה מוכן במחשב'], sent: ['sent', 'נפתח בסלייסר'], printed: ['sent', 'הודפס'] };
+function orderRow(o) {
+  const mine = list().find((d) => d.order === o.key);
+  const [cls, label] = mine && !mine.sent ? ['wait', 'ממתין לשליחה'] : STATE[o.status] || (mine ? ['sent', 'נשלח, מחכה ל-TIKUN OS'] : ['wait', 'לבדיקה ושליחה']);
+  return h('a', { className: 'row', href: `studio.html?o=${encodeURIComponent(o.key)}` },
+    BOX[o.product] && METAL[o.color] ? h('img', { src: `${o.product}-${METAL[o.color]}.jpg`, alt: '' }) : h('div', { className: 'blank' }),
+    h('div', {},
+      h('b', {}, h('bdi', {}, o.name || 'בלי שם'), ', ', h('bdi', {}, o.order)),
+      h('p', {}, [BOX[o.product], o.size, o.color, `מגירה: ${o.drawer}`, o.qty > 1 ? `${o.qty} יחידות` : null].filter(Boolean).join(', ')),
+      h('p', { dir: 'auto' }, (o.texts || []).map((t) => String(t).replace(/\s*\n\s*/g, ' / ')).join(', ') || 'בלי כיתוב אישי'),
+      o.problem ? h('p', { className: 'note' }, o.problem) : null,
+      h('div', { className: 'go' }, h('span', { className: cls }, label))));
 }
 
 function askRemove(d) {
@@ -55,7 +71,10 @@ function connect() {
 }
 
 function render() {
-  const all = list(), auth = getAuth(), waiting = all.filter((d) => !d.sent).length;
+  const shop = orders();
+  $('shop').hidden = !getAuth();
+  $('orders').replaceChildren(...(shop.length ? shop.map(orderRow) : [h('p', { className: 'empty' }, 'אין הזמנות פתוחות. הזמנה חדשה תופיע כאן כש-TIKUN OS פועל במחשב.')]));
+  const all = list().filter((d) => !d.order), auth = getAuth(), waiting = list().filter((d) => !d.sent).length;
   $('link').replaceChildren(!auth
     ? h('div', { className: 'state ask' }, h('span', {}, 'האפליקציה עוד לא מחוברת. אפשר לעצב, והעיצובים יחכו כאן.'), h('button', { className: 'text', onclick: connect }, 'חיבור'))
     : problem ? h('div', { className: 'state ask' }, h('span', {}, problem), h('button', { className: 'text', onclick: problem.includes('חיבור.') ? push : connect }, problem.includes('חיבור.') ? 'ניסיון נוסף' : 'תיקון'))

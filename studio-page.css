@@ -9,3 +9,4 @@ body { font: 400 16px/1.5 -apple-system, "SF Hebrew", "IBM Plex Sans Hebrew", sy
 .sp-fields input:focus-visible { outline: 2px solid #e3b07c; outline-offset: 2px; }
 .sp-miss { max-width: 34rem; margin: 20vh auto 0; padding: 0 24px; text-align: center; font-size: 18px; }
 .sp-miss a { color: #e3b07c; }
+.sp-order { margin: 24px 0 0; font-size: 17px; font-weight: 600; }
