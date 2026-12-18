@@ -38,6 +38,14 @@ dialog p, dialog ol { color: var(--soft); margin: 10px 0 0; padding: 0; font-siz
 dialog ol { padding-inline-start: 22px; } dialog li { margin: 4px 0; }
 dialog label { display: block; margin-top: 16px; font-size: 15px; color: var(--soft); }
 dialog input { display: block; width: 100%; height: 48px; margin-top: 6px; padding: 0 14px; border: 0; border-radius: 4px; background: #fbf6e9; color: #1c2138; font-size: 17px; direction: ltr; text-align: left; }
+dialog textarea { display: block; width: 100%; margin-top: 6px; padding: 12px 14px; border: 0; border-radius: 4px; background: #fbf6e9; color: #1c2138; font: inherit; resize: vertical; }
+dialog .pick { display: flex; align-items: center; min-height: 48px; padding: 0 14px; border: 1px solid var(--copper); border-radius: 4px; color: var(--ink); font-size: 17px; }
+dialog .pick input { position: absolute; width: 1px; height: 1px; opacity: 0; } dialog .pick:focus-within { outline: 2px solid var(--copper); outline-offset: 2px; }
+dialog .shot { display: block; max-width: 100%; max-height: 40dvh; margin-top: 14px; border-radius: 4px; } dialog .shot[hidden], dialog [hidden] { display: none; }
+dialog .source { white-space: pre-wrap; overflow-wrap: anywhere; padding-inline-start: 12px; border-inline-start: 2px solid var(--line); }
+dialog ul { margin: 10px 0 0; padding-inline-start: 22px; color: var(--ink); font-size: 16px; }
+.describe { display: block; width: 100%; min-height: 52px; margin-top: 12px; border: 1px solid var(--copper); border-radius: 6px; font-weight: 600; } .describe:active { background: var(--raised); }
+button.row { width: 100%; text-align: start; font-weight: 400; } button.row:active { background: var(--raised); }
 dialog .err { color: #ffb3a1; }
 dialog .foot { display: flex; justify-content: space-between; margin-top: 8px; }
 code { direction: ltr; unicode-bidi: isolate; font-size: 15px; color: var(--ink); }

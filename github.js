@@ -23,6 +23,23 @@ export function createClient({ owner, repo, token }, fetchFn = (...a) => fetch(.
       404: 'המאגר לא נמצא, או שלמפתח אין גישה אליו.',
     }[res.status] ?? `GitHub החזיר שגיאה ${res.status}.`, res.status);
   }
+  async function read(url) {
+    const res = await call(url, {}, [404]);
+    if (res.status === 404) return null;
+    const file = await res.json();
+    const content = file.content || (await (await call(`${base}/git/blobs/${file.sha}`)).json()).content;
+    return { sha: file.sha, data: JSON.parse(new TextDecoder().decode(Uint8Array.from(atob(content.replace(/\s/g, '')), (c) => c.charCodeAt(0)))) };
+  }
+  // שליחה חוזרת לא יוצרת עותק: הקובץ כבר קיים
+  async function create(path, message, data) {
+    const url = `${base}/contents/${path}`, body = JSON.stringify({ message, content: toBase64(`${JSON.stringify(data, null, 1)}\n`) });
+    for (let attempt = 0; attempt < 4; attempt += 1) {
+      const res = await call(url, { method: 'PUT', body }, [409, 422]);
+      if (res.ok) return;
+      if (res.status === 422 && (await call(url, {}, [404])).ok) return;
+    }
+    throw new GitHubError('השליחה לא הושלמה. נסו שוב בעוד רגע.', 409);
+  }
   return {
     /** מסרב למאגר ציבורי: בעיצובים יש שמות של לקוחות. */
     async check() {
@@ -31,23 +48,12 @@ export function createClient({ owner, repo, token }, fetchFn = (...a) => fetch(.
     },
     /** ההזמנות הפתוחות מהאתר. null כש-TIKUN OS עוד לא כתב אותן. */
     async orders() {
-      const res = await call(`${base}/contents/orders.json`, { }, [404]);
-      if (res.status === 404) return null;
-      const file = await res.json();
-      const content = file.content || (await (await call(`${base}/git/blobs/${file.sha}`)).json()).content;
-      const data = JSON.parse(new TextDecoder().decode(Uint8Array.from(atob(content.replace(/\s/g, '')), (c) => c.charCodeAt(0))));
-      return Array.isArray(data.orders) ? data.orders : [];
+      const file = await read(`${base}/contents/orders.json`);
+      return file && (Array.isArray(file.data.orders) ? file.data.orders : []);
     },
-    /** שליחה חוזרת של אותו עיצוב לא יוצרת עותק: הקובץ כבר קיים. */
-    async push({ thumb, sent, error, ...design }) {
-      const url = `${base}/contents/designs/${design.id}.json`;
-      const body = JSON.stringify({ message: `design ${design.id.slice(0, 8)}`, content: toBase64(`${JSON.stringify(design, null, 1)}\n`) });
-      for (let attempt = 0; attempt < 4; attempt += 1) {
-        const res = await call(url, { method: 'PUT', body }, [409, 422]);
-        if (res.ok) return;
-        if (res.status === 422 && (await call(url, {}, [404])).ok) return;
-      }
-      throw new GitHubError('השליחה לא הושלמה. נסו שוב בעוד רגע.', 409);
-    },
+    push: ({ thumb, sent, error, ...design }) => create(`designs/${design.id}.json`, `design ${design.id.slice(0, 8)}`, design),
+    pushBrief: (brief) => create(`briefs/${brief.id}.json`, `brief ${brief.id.slice(0, 8)}`, brief),
+    answer: (id) => read(`${base}/contents/answers/${id}.json`),
+    dropAnswer: (id, sha) => call(`${base}/contents/answers/${id}.json`, { method: 'DELETE', body: JSON.stringify({ message: `read ${id.slice(0, 8)}`, sha }) }, [404, 409]),
   };
 }

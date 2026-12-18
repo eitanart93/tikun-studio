@@ -1,6 +1,7 @@
 import { getAuth, setAuth, list, orders, remove } from './store.js';
 import { createClient } from './github.js';
 import { flush } from './outbox.js';
+import * as briefs from './briefs.js';
 
 const $ = (id) => document.getElementById(id);
 const h = (tag, props = {}, ...kids) => { const n = Object.assign(document.createElement(tag), props); n.append(...kids.filter((k) => k != null)); return n; };
@@ -10,7 +11,7 @@ let problem = null, sending = false;
 const texts = (d) => Object.entries(d.props || {}).filter(([k, v]) => (k.startsWith('כיתוב — ') || k === 'כיתוב בחזית') && v).map(([, v]) => String(v).replace(/\s*\n\s*/g, ' / '));
 const drawer = (d) => d.props?.['צבע המגירה'];
 
-function open(...kids) { sheet.replaceChildren(...kids); if (!sheet.open) sheet.showModal(); }
+function open(...kids) { sheet.replaceChildren(...kids.filter((k) => k != null)); if (!sheet.open) sheet.showModal(); }
 sheet.addEventListener('click', (e) => { if (e.target === sheet) sheet.close(); });
 
 function row(d) {
@@ -41,6 +42,72 @@ function orderRow(o) {
       h('p', { dir: 'auto' }, (o.texts || []).map((t) => String(t).replace(/\s*\n\s*/g, ' / ')).join(', ') || 'בלי כיתוב אישי'),
       o.problem ? h('p', { className: 'note' }, o.problem) : null,
       h('div', { className: 'go' }, h('span', { className: cls }, label))));
+}
+
+// ---- הכנה מתיאור
+const MAX_IMAGE = 900000; // תווי base64. GitHub מחזיר קובץ עד 1MB בקריאה אחת
+async function shrink(file) {
+  const url = await new Promise((ok, no) => { const r = new FileReader(); r.onload = () => ok(r.result); r.onerror = no; r.readAsDataURL(file); });
+  const img = h('img'); await new Promise((ok, no) => { img.onload = ok; img.onerror = no; img.src = url; });
+  for (let edge = 2000; edge >= 500; edge *= 0.8) {
+    const k = Math.min(1, edge / Math.max(img.naturalWidth, img.naturalHeight)), c = h('canvas', { width: Math.round(img.naturalWidth * k), height: Math.round(img.naturalHeight * k) }), g = c.getContext('2d');
+    g.fillStyle = '#fff'; g.fillRect(0, 0, c.width, c.height); g.drawImage(img, 0, 0, c.width, c.height);
+    const out = c.toDataURL('image/jpeg', 0.85).split(',')[1];
+    if (out && out.length <= MAX_IMAGE) return out;
+  }
+  throw new Error('size');
+}
+const picture = (b) => `data:image/jpeg;base64,${b.image}`;
+
+function describe(from = {}) {
+  let image = from.image || null;
+  const text = h('textarea', { rows: 5, maxLength: 4000, value: from.text || '', placeholder: 'לדוגמה: קופה 770 בינונית בכסף, בחזית "לזכר אברהם בן יצחק", ובצד ימין "משפחת כהן"' });
+  const shot = h('img', { className: 'shot', alt: 'צילום המסך שנבחר', hidden: true });
+  const drop = h('button', { className: 'text', hidden: true, onclick: () => show(null) }, 'הסרת התמונה');
+  const show = (b64) => { image = b64; shot.hidden = drop.hidden = !b64; if (b64) shot.src = picture({ image }); };
+  const err = h('p', { className: 'err', role: 'alert' });
+  const pick = h('input', { type: 'file', accept: 'image/*', onchange: async () => {
+    const f = pick.files[0]; if (!f) return;
+    err.textContent = ''; go.disabled = true;
+    try { show(await shrink(f)); } catch { err.textContent = 'התמונה לא נפתחה. נסו תמונה אחרת.'; } finally { go.disabled = false; pick.value = ''; }
+  } });
+  const go = h('button', { className: 'main', onclick: () => {
+    if (!text.value.trim() && !image) { err.textContent = 'כתבו תיאור או בחרו צילום מסך.'; return; }
+    try { briefs.add({ id: crypto.randomUUID(), text: text.value.trim(), image }); } catch (e) { err.textContent = e.he || 'התיאור לא נשמר.'; return; }
+    if (from.id) briefs.remove(from.id);
+    sheet.close(); render(); if (getAuth()) push();
+  } }, 'שליחה לקריאה');
+  open(h('h3', {}, 'הכנה מתיאור'),
+    h('label', {}, 'תיאור הקופה', text), h('label', { className: 'pick' }, 'בחירת צילום מסך', pick), shot, drop,
+    h('p', {}, 'המחשב קורא את התיאור בעזרת Claude, כולל שמות שמופיעים בו, ומחזיר קופה לבדיקה. TIKUN OS צריך לפעול במחשב.'), err, go,
+    h('div', { className: 'foot' }, h('button', { className: 'text', onclick: () => sheet.close() }, 'סגירה')));
+  if (image) show(image);
+}
+const source = (b) => [b.text ? h('p', { className: 'source', dir: 'auto' }, b.text) : null, b.image ? h('img', { className: 'shot', src: picture(b), alt: 'צילום המסך המקורי' }) : null];
+const asks = (list) => (list.length ? h('ul', {}, ...list.map((q) => h('li', {}, q))) : null);
+const forget = (b) => h('div', { className: 'foot' }, h('button', { className: 'text', onclick: () => sheet.close() }, 'סגירה'), h('button', { className: 'text', onclick: () => { briefs.remove(b.id); sheet.close(); render(); } }, 'מחיקת התיאור'));
+
+function briefRows(b) {
+  const line = (img, title, sub, cls, label, onclick) => h('button', { className: 'row', onclick }, img ? h('img', { src: img, alt: '' }) : h('div', { className: 'blank' }),
+    h('div', {}, h('b', {}, title), sub ? h('p', { dir: 'auto' }, sub) : null, h('div', { className: 'go' }, h('span', { className: cls }, label))));
+  const short = b.text.length > 90 ? `${b.text.slice(0, 90)}…` : b.text, own = b.image ? picture(b) : null;
+  if (!b.items) return [line(own, 'תיאור', short, 'wait', b.sent ? 'נשלח, המחשב קורא' : sending ? 'נשלח כעת' : 'ממתין לשליחה', () => open(h('h3', {}, 'התיאור'), ...source(b), forget(b)))];
+  if (!b.items.length) return [line(own, 'התיאור לא הפך לקופה', b.error || b.questions.join(' ') || short, 'wait', 'לתיקון', () => open(h('h3', {}, 'התיאור לא הפך לקופה'), b.error ? h('p', { className: 'err' }, b.error) : asks(b.questions), ...source(b),
+    h('button', { className: 'main', onclick: () => describe(b) }, 'תיקון ושליחה מחדש'), forget(b)))];
+  return b.items.map((it, n) => {
+    if (b.done?.includes(n)) return null;
+    const s = it.state || {}, notes = [...(b.questions || []), ...(it.questions || [])], words = (s.texts || []).filter(Boolean).map((t) => t.replace(/\s*\n\s*/g, ' / ')).join(', ');
+    return line(METAL[s.color] ? `${it.product}-${METAL[s.color]}.jpg` : `${it.product}.jpg`, [BOX[it.product], s.size, s.color].filter(Boolean).join(', '), words || 'בלי כיתוב אישי', notes.length ? 'wait' : 'sent', notes.length ? 'מוכן, יש מה לבדוק' : 'מוכן לבדיקה ושליחה',
+      () => open(h('h3', {}, 'מה הבנתי מהתיאור'), h('p', {}, [BOX[it.product], s.size, s.color, s.drawer === 'black' ? 'מגירה: שחור' : 'מגירה: חום', it.qty > 1 ? `${it.qty} יחידות` : null].filter(Boolean).join(', ')), words ? h('p', { dir: 'auto' }, words) : null, asks(notes),
+        h('p', {}, 'בדקו את הכיתוב אות באות מול המקור:'), ...source(b),
+        h('button', { className: 'main', onclick: () => location.assign(`studio.html?d=${briefs.key(b.id, n)}`) }, 'פתיחה בסימולטור'), forget(b)));
+  }).filter(Boolean);
+}
+// כל עוד המחשב קורא, התשובה נבדקת כל כמה שניות
+let timer = 0;
+function watch() {
+  clearTimeout(timer);
+  if (getAuth() && !document.hidden && !problem && briefs.waiting().length) timer = setTimeout(async () => { problem = await flush(); render(); watch(); }, 8000);
 }
 
 function askRemove(d) {
@@ -74,15 +141,17 @@ function render() {
   const shop = orders();
   $('shop').hidden = !getAuth();
   $('orders').replaceChildren(...(shop.length ? shop.map(orderRow) : [h('p', { className: 'empty' }, 'אין הזמנות פתוחות. הזמנה חדשה תופיע כאן כש-TIKUN OS פועל במחשב.')]));
-  const all = list().filter((d) => !d.order), auth = getAuth(), waiting = list().filter((d) => !d.sent).length;
+  const all = list().filter((d) => !d.order), auth = getAuth(), waiting = [...list(), ...briefs.all()].filter((d) => !d.sent).length;
   $('link').replaceChildren(!auth
     ? h('div', { className: 'state ask' }, h('span', {}, 'האפליקציה עוד לא מחוברת. אפשר לעצב, והעיצובים יחכו כאן.'), h('button', { className: 'text', onclick: connect }, 'חיבור'))
     : problem ? h('div', { className: 'state ask' }, h('span', {}, problem), h('button', { className: 'text', onclick: problem.includes('חיבור.') ? push : connect }, problem.includes('חיבור.') ? 'ניסיון נוסף' : 'תיקון'))
       : h('div', { className: 'state' }, h('span', {}, sending ? 'שולח' : waiting ? `${waiting} ממתינים לשליחה` : 'מחובר ל-TIKUN OS'), h('button', { className: 'text', onclick: waiting && !sending ? push : connect }, waiting && !sending ? 'שליחה' : 'הגדרות')));
+  $('briefs').replaceChildren(...briefs.all().flatMap(briefRows));
   $('list').replaceChildren(...(all.length ? all.map(row) : [h('p', { className: 'empty' }, 'עיצוב שתסיימו יופיע כאן.')]));
 }
-async function push() { sending = true; render(); problem = await flush(); sending = false; render(); }
+async function push() { sending = true; render(); problem = await flush(); sending = false; render(); watch(); }
 
+$('describe').onclick = () => describe();
 render();
 if (getAuth()) push();
 window.addEventListener('online', () => getAuth() && push());
