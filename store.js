@@ -10,13 +10,18 @@ const write = (all, storage) => storage.setItem(KEY, JSON.stringify(all));
 
 /** שומר עיצוב חדש בראש הרשימה. כשהזיכרון מלא מוותר על תמונות ישנות, לא על עיצובים. */
 export function save(design, storage = localStorage) {
-  const all = [{ ...design, sent: false }, ...list(storage).filter((d) => d.id !== design.id)];
+  // עיצוב שחיכה ללקוח עבור אותה הזמנה מוחלף בחדש
+  const all = [{ ...design, sent: false }, ...list(storage).filter((d) => d.id !== design.id && !(design.order && d.hold && d.order === design.order))];
   for (let keep = all.length; ; keep = Math.floor(keep / 2)) {
     try { return write(all.map((d, i) => (i < keep ? d : { ...d, thumb: '' })), storage); } catch (e) {
       if (!keep) throw Object.assign(e, { he: 'הזיכרון של האפליקציה מלא. מחקו עיצובים ישנים שכבר נשלחו ונסו שוב.' });
     }
   }
 }
+/** אצל הלקוח לאישור: נשמר במכשיר ולא נשלח להדפסה. */
+export const saveHeld = (design, storage = localStorage) => save({ ...design, hold: true }, storage);
+export const approve = (id, storage = localStorage) => patch(id, { hold: false }, storage);
+export const toSend = (storage = localStorage) => list(storage).filter((d) => !d.sent && !d.hold);
 export const patch = (id, change, storage = localStorage) => write(list(storage).map((d) => (d.id === id ? { ...d, ...change } : d)), storage);
 export const remove = (id, storage = localStorage) => write(list(storage).filter((d) => d.id !== id), storage);
 
@@ -25,5 +30,5 @@ export const orders = (storage = localStorage) => { const a = read(ORDERS, stora
 export function setOrders(all, storage = localStorage) {
   storage.setItem(ORDERS, JSON.stringify(all));
   const open = new Set(all.map((o) => o.key));
-  write(list(storage).filter((d) => !d.order || !d.sent || open.has(d.order)), storage);
+  write(list(storage).filter((d) => !d.order || (!d.sent && !d.hold) || open.has(d.order)), storage);
 }

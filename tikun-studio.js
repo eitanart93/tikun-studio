@@ -228,6 +228,7 @@
       '.tkst__go{width:100%;min-height:54px;border:0;border-radius:4px;background:linear-gradient(135deg,#a9632a,#b9773c);font-size:19px;font-weight:600;color:#fff}',
       '.tkst .tkst__go{color:#fff}',
       '.tkst__go:hover{background:linear-gradient(135deg,#985723,#aa6a32)}',
+      '.tkst .tkst__share{width:100%;min-height:48px;margin-top:8px;border:1px solid #e3b07c;border-radius:4px;background:none;font-size:17px;font-weight:600;color:#efe6d6}.tkst__share:disabled{opacity:.6}',
       '.tkst__go:disabled{opacity:.6;cursor:default}',
       '.tkst__err{margin:0 0 10px;font-size:15px;color:#ffb9a8}',
       '.tkst__err:empty{display:none}',
@@ -384,6 +385,14 @@
     u.err = el('p', 'tkst__err'); u.err.setAttribute('role', 'alert'); foot.appendChild(u.err);
     var sum = el('div', 'tkst__sum'); u.sumA = el('span'); u.sumB = el('span'); sum.appendChild(u.sumA); sum.appendChild(u.sumB); foot.appendChild(sum);
     u.go = btn('tkst__go'); u.go.addEventListener('click', addToCart); foot.appendChild(u.go);
+    if (A && A.share) { // תמונות לאישור הלקוח, לפני ההדפסה
+      u.share = btn('tkst__share', A.shareLabel); foot.appendChild(u.share);
+      u.share.addEventListener('click', function () {
+        var pics = view ? view.shots() : []; ui.err.textContent = '';
+        if (!pics.length) { ui.err.textContent = T.loading; return; }
+        A.share(design(), pics);
+      });
+    }
     wrap.appendChild(foot); panel.appendChild(wrap); root.appendChild(panel);
 
     var st = u.stage = el('div', 'tkst__stage');
@@ -474,7 +483,7 @@
     ui.sumB.textContent = z ? T.eng + (z === 2 ? ' (' + T.parts2 + ')' : '') + ' ' + money(eng) + (q > 1 ? ' × ' + q : '') : '';
     var ok = v && v.avail; ui.go.disabled = !ok || busy;
     ui.go.textContent = busy ? T.adding : ok ? T.toCart + ', ' + money((base + eng) * q) : T.soldout;
-    if (A) { ui.sumA.textContent = S.size + ', ' + S.color; ui.sumB.textContent = T.drawer + ': ' + DRAWERS[S.drawer].n; ui.go.textContent = busy ? A.busy : A.go; }
+    if (A) { ui.sumA.textContent = S.size + ', ' + S.color; ui.sumB.textContent = T.drawer + ': ' + DRAWERS[S.drawer].n; ui.go.textContent = busy ? A.busy : A.go; if (ui.share) ui.share.disabled = busy; }
     if (view) view.redraw();
     paintCta();
   }
@@ -711,7 +720,23 @@
       cam.position.copy(p0); cam.aspect = a0; ctl.target.copy(t0); cam.lookAt(t0); redraw(); R.render(scene, cam);
       return out.toDataURL('image/jpeg', 0.82);
     }
-    view = { shot: shot, coin: startCoin, stopCoin: stopCoin, redraw: redraw, fly: fly, start: function () { if (!on) { on = true; tick(); } } };
+    // תמונות גדולות ללקוח: הקופה כולה, ותקריב לכל מקום שיש בו כיתוב
+    function shots() {
+      if (!ready3d || fin) return [];
+      var Z = 1200, p0 = cam.position.clone(), t0 = ctl.target.clone(), a0 = cam.aspect, r0 = R.getPixelRatio(), act = S.active, mode = S.mode, out = [];
+      var list = [-1].concat(filled()); if (!has(0) && fixedText()) list.splice(1, 0, 0);
+      S.active = -1; S.mode = 'real'; redraw(); R.setPixelRatio(1); R.setSize(Z, Z, false); cam.aspect = 1; cam.updateProjectionMatrix();
+      list.forEach(function (i) {
+        var q = pose(i), c = document.createElement('canvas'), x = c.getContext('2d'); c.width = c.height = Z;
+        cam.position.copy(q.p); cam.lookAt(q.t); key.position.copy(q.p).add(new THREE.Vector3(-80, 160, 0)); R.render(scene, cam);
+        x.fillStyle = '#26325a'; x.fillRect(0, 0, Z, Z); x.drawImage(cv, 0, 0, Z, Z);
+        out.push({ label: i < 0 ? C.title : LOC_UI[i], text: i < 0 ? '' : has(i) ? wrapped(i) : fixedText(), url: c.toDataURL('image/jpeg', 0.88) });
+      });
+      S.active = act; S.mode = mode; R.setPixelRatio(r0); R.setSize(W0, H0, false); cam.aspect = a0; cam.updateProjectionMatrix();
+      cam.position.copy(p0); ctl.target.copy(t0); cam.lookAt(t0); redraw(); R.render(scene, cam);
+      return out;
+    }
+    view = { shot: shot, shots: shots, coin: startCoin, stopCoin: stopCoin, redraw: redraw, fly: fly, start: function () { if (!on) { on = true; tick(); } } };
     size(); cur = -1; var h0 = pose(-1); cam.position.copy(h0.p); ctl.target.copy(h0.t);
     redraw(); view.start(); if (S.active >= 0) setTimeout(function () { if (!down && S.active >= 0) fly(S.active); }, 900);
   }

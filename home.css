@@ -50,3 +50,13 @@ dialog .err { color: #ffb3a1; }
 dialog .foot { display: flex; justify-content: space-between; margin-top: 8px; }
 code { direction: ltr; unicode-bidi: isolate; font-size: 15px; color: var(--ink); }
 :focus-visible { outline: 2px solid var(--copper); outline-offset: 2px; }
+.second { display: block; width: 100%; min-height: 48px; margin-top: 12px; border: 1px solid var(--copper); border-radius: 4px; font-weight: 600; } .second:active { background: var(--press); }
+dialog .steps { list-style: none; padding: 0; margin: 18px 0 0; }
+dialog .steps li { position: relative; margin: 0; padding: 0 0 18px; padding-inline-start: 32px; color: var(--soft); }
+dialog .steps li::before { content: ""; position: absolute; inset-inline-start: 2px; top: 5px; width: 14px; height: 14px; box-sizing: border-box; border: 2px solid var(--soft); border-radius: 50%; }
+dialog .steps li:not(:last-child)::after { content: ""; position: absolute; inset-inline-start: 8px; top: 21px; bottom: -3px; width: 2px; background: var(--line); }
+dialog .steps .done { color: var(--ink); } dialog .steps .done::before { border-color: #a9d3a4; background: #a9d3a4; }
+dialog .steps .now { color: var(--ink); font-weight: 700; } dialog .steps .now::before { border-color: var(--copper); background: var(--copper); animation: beat 1.4s ease-in-out infinite; }
+@keyframes beat { 50% { box-shadow: 0 0 0 6px rgba(227, 176, 124, .25); } }
+@media (prefers-reduced-motion: reduce) { dialog .steps .now::before { animation: none; } }
+#clock { font-variant-numeric: tabular-nums; }

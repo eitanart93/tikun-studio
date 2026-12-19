@@ -29,13 +29,37 @@ export function finish(k, storage = localStorage) {
   if (done.length >= b.items.length) remove(b.id, storage); else patch(b.id, { done }, storage);
 }
 
+/** תשובה בכתב לטיוטה: נשלחת כתיאור חדש עם כל מה שנאמר עד עכשיו. אם הקריאה תיכשל, הטיוטה הקודמת חוזרת. */
+export function reply(id, newId, text, storage = localStorage) {
+  const b = all(storage).find((x) => x.id === id);
+  if (!b?.items) return;
+  const left = b.items.filter((_, n) => !b.done?.includes(n));
+  const round = { items: left.map(({ draft: d, questions, ...it }) => d || it), questions: [...(b.questions || []), ...left.flatMap((it) => it.questions || [])], reply: text };
+  const next = { id: newId, text: b.text, image: b.image, rounds: [...(b.rounds || []), round], before: { items: left, questions: b.questions || [], rounds: b.rounds || [] }, sent: false, items: null };
+  write(all(storage).map((x) => (x.id === id ? next : x)), storage);
+}
+// כמה זמן בלי סימן מהמחשב עד שאומרים לבדוק אותו
+export const SLOW = 60000;
+/** איפה התיאור עכשיו: wait (במכשיר), sent (מחכה למחשב), reading (Claude קורא), ready. */
+export function stage(b, now = Date.now()) {
+  if (b.items) return { at: 'ready' };
+  if (!b.sent) return { at: 'wait' };
+  if (b.reading) return { at: 'reading' };
+  return { at: 'sent', slow: !!b.sentAt && now - b.sentAt > SLOW };
+}
+
 /** שולח תיאורים שממתינים ואוסף תשובות. */
 export async function exchange(client, storage = localStorage) {
   for (const b of waiting(storage).reverse()) {
-    if (!b.sent) { await client.pushBrief({ v: 1, id: b.id, text: b.text, image: b.image }); patch(b.id, { sent: true }, storage); }
+    if (!b.sent) { await client.pushBrief({ v: 1, id: b.id, text: b.text, image: b.image, ...(b.rounds?.length ? { rounds: b.rounds } : {}) }); patch(b.id, { sent: true, sentAt: Date.now() }, storage); }
     const a = await client.answer(b.id);
-    if (!a) continue;
-    patch(b.id, { items: Array.isArray(a.data.items) ? a.data.items : [], questions: a.data.questions || [], error: a.data.error || null, done: [] }, storage);
+    if (!a) {
+      if (!b.reading && await client.progress(b.id)) patch(b.id, { reading: true }, storage);
+      continue;
+    }
+    // תשובה שלא נקראה לא מוחקת את הטיוטה שכבר הייתה
+    if (a.data.error && b.before) patch(b.id, { ...b.before, error: a.data.error, unread: b.rounds.at(-1).reply, before: null, done: [] }, storage);
+    else patch(b.id, { before: null, unread: null, items: Array.isArray(a.data.items) ? a.data.items : [], questions: a.data.questions || [], error: a.data.error || null, done: [] }, storage);
     await client.dropAnswer(b.id, a.sha);
   }
 }

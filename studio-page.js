@@ -1,6 +1,8 @@
 // The 3D engraving editor as a page of its own. The same file runs in TIKUN OS and in the iPhone app;
 // transport.js is what differs: here it opens a print job, in the app it queues the design for GitHub.
-import { TEXT, send, done, close, load } from './transport.js';
+import * as transport from './transport.js';
+
+const { TEXT, send, done, close, load, share } = transport; // share: only where the platform has it
 
 const SIZES = ['קטן', 'בינוני', 'גדול', 'ענק'], COLORS = ['זהב', 'כסף', 'נחושת'];
 // letters per text, the same limits the store uses for each size
@@ -23,13 +25,16 @@ if (!P) {
   const order = saved?.order || null; // a store order: size, metal and quantity were bought, the texts can be fixed
   const fields = order ? el('p', { className: 'sp-order' }, `הזמנה ${saved.orderName}${saved.name ? `, ${saved.name}` : ''}${saved.qty > 1 ? `. ${saved.qty} יחידות` : ''}`) : el('div', { className: 'sp-fields' }, el('label', {}, 'שם להזמנה', name), el('label', {}, 'כמות', qty));
   // one id per visit: pressing again after a lost connection cannot open the job twice
-  const id = crypto.randomUUID();
+  // a design that waits for the customer is continued, not copied
+  const id = saved?.hold ? saved.id : crypto.randomUUID();
+  const pack = (d) => ({ v: 1, id, ...d, ...(order ? { order, orderName: saved.orderName } : {}), title: P.title, name: name.value.trim() || (order && saved.name) || '', qty: Math.min(200, Math.max(1, Math.round(Number(qty.value)) || 1)), created: new Date().toISOString() });
   window.TIKUN_STUDIO = {
     product, title: P.title, rtl: true, price: 0, font: 'TaameyFrankCLM-Medium.ttf', glb: `${product}.glb`,
     variants: SIZES.flatMap((o1, i) => COLORS.map((o2, j) => ({ id: i * 10 + j + 1, o1, o2, o3: null, price: 0, avail: true, max: P.max[i] }))).filter((v) => !order || (v.o1 === saved.size && v.o2 === saved.color)),
     app: {
       ...TEXT, fields, state: saved?.state || null, close, done,
-      send: (d) => send({ v: 1, id, ...d, ...(order ? { order, orderName: saved.orderName } : {}), title: P.title, name: name.value.trim(), qty: Math.min(200, Math.max(1, Math.round(Number(qty.value)) || 1)), created: new Date().toISOString() }),
+      send: (d) => send(pack(d)),
+      ...(share ? { share: (d, pics) => share(pack(d), pics) } : {}),
     },
   };
   document.body.append(el('script', { src: 'tikun-studio.js' }));

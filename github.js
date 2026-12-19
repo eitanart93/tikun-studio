@@ -51,9 +51,11 @@ export function createClient({ owner, repo, token }, fetchFn = (...a) => fetch(.
       const file = await read(`${base}/contents/orders.json`);
       return file && (Array.isArray(file.data.orders) ? file.data.orders : []);
     },
-    push: ({ thumb, sent, error, ...design }) => create(`designs/${design.id}.json`, `design ${design.id.slice(0, 8)}`, design),
+    push: ({ thumb, sent, error, hold, ...design }) => create(`designs/${design.id}.json`, `design ${design.id.slice(0, 8)}`, design),
     pushBrief: (brief) => create(`briefs/${brief.id}.json`, `brief ${brief.id.slice(0, 8)}`, brief),
     answer: (id) => read(`${base}/contents/answers/${id}.json`),
+    /** המחשב התחיל לקרוא את התיאור. null כל עוד לא. */
+    progress: async (id) => (await read(`${base}/contents/progress/${id}.json`))?.data || null,
     dropAnswer: (id, sha) => call(`${base}/contents/answers/${id}.json`, { method: 'DELETE', body: JSON.stringify({ message: `read ${id.slice(0, 8)}`, sha }) }, [404, 409]),
   };
 }
