@@ -56,6 +56,13 @@ export function createClient({ owner, repo, token }, fetchFn = (...a) => fetch(.
     answer: (id) => read(`${base}/contents/answers/${id}.json`),
     /** המחשב התחיל לקרוא את התיאור. null כל עוד לא. */
     progress: async (id) => (await read(`${base}/contents/progress/${id}.json`))?.data || null,
-    dropAnswer: (id, sha) => call(`${base}/contents/answers/${id}.json`, { method: 'DELETE', body: JSON.stringify({ message: `read ${id.slice(0, 8)}`, sha }) }, [404, 409]),
+    // המחשב כותב באותו רגע, ו-GitHub דוחה אחד מהם. מנסים שוב, כדי ששמות לא יישארו במאגר
+    async dropAnswer(id, sha) {
+      for (let i = 0; i < 5; i += 1) {
+        const res = await call(`${base}/contents/answers/${id}.json`, { method: 'DELETE', body: JSON.stringify({ message: `read ${id.slice(0, 8)}`, sha }) }, [404, 409]);
+        if (res.status !== 409) return;
+        await new Promise((ok) => setTimeout(ok, 400 * (i + 1)));
+      }
+    },
   };
 }
