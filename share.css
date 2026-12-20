@@ -1,0 +1,23 @@
+.pf { width: min(100%, 560px); max-width: none; max-height: 92dvh; margin: auto auto 0; padding: 24px 20px calc(env(safe-area-inset-bottom) + 20px); box-sizing: border-box; border: 0; border-radius: 12px 12px 0 0; background: #1f2745; color: #efe6d6; overflow: auto; }
+.pf::backdrop { background: rgba(8, 11, 24, .7); }
+.pf h3 { margin: 0; font: 500 25px/1.2 "Frank TIKUN", serif; }
+.pf p { margin: 10px 0 0; font-size: 16px; color: #c9c1b6; }
+.pf .pf-pics { display: flex; gap: 12px; margin: 16px -20px 0; padding: 0 20px 6px; overflow-x: auto; scroll-snap-type: x proximity; }
+.pf figure { flex: 0 0 min(72%, 300px); margin: 0; scroll-snap-align: center; }
+.pf figure img { display: block; width: 100%; height: auto; aspect-ratio: 1; border-radius: 4px; }
+.pf figcaption { margin-top: 6px; font-size: 15px; overflow-wrap: anywhere; }
+.pf label { display: block; margin-top: 14px; font-size: 15px; color: #c9c1b6; }
+.pf textarea, .pf input[type=text] { display: block; width: 100%; box-sizing: border-box; margin-top: 6px; padding: 12px 14px; border: 0; border-radius: 4px; background: #fbf6e9; color: #1c2138; font: inherit; font-size: 17px; resize: vertical; }
+.pf button { font: inherit; color: #e3b07c; background: none; border: 0; min-height: 44px; padding: 0 4px; font-weight: 600; cursor: pointer; }
+.pf .pf-go { display: block; width: 100%; min-height: 52px; margin-top: 18px; border-radius: 4px; background: #9a551f; color: #fff; font-size: 18px; font-weight: 700; }
+.pf .pf-go:disabled { opacity: .6; }
+.pf .pf-foot { display: flex; justify-content: space-between; margin-top: 8px; }
+.pf .pf-err { color: #ffb3a1; } .pf .pf-err:empty { display: none; }
+.pf :focus-visible { outline: 2px solid #e3b07c; outline-offset: 2px; }
+.pf input[type=text] { height: 48px; padding: 0 14px; }
+.pf fieldset { margin: 16px 0 0; padding: 0; border: 0; } .pf legend { padding: 0; font-size: 15px; color: #c9c1b6; }
+.pf .pf-model { display: flex; align-items: center; gap: 12px; min-height: 48px; margin: 0; padding: 8px 0; border-bottom: 1px solid rgba(239, 230, 214, .2); color: #efe6d6; font-size: 17px; }
+.pf .pf-model input { flex: none; width: 24px; height: 24px; margin: 0; accent-color: #e3b07c; }
+.pf .pf-model b, .pf .pf-model span span { display: block; } .pf .pf-model span span { font-size: 15px; color: #c9c1b6; } .pf .pf-state { color: #e3b07c; } .pf .pf-state:empty, .pf .pf-busy:empty { display: none; }
+.pf .pf-busy { color: #e3b07c; }
+iframe.shots { position: fixed; inset: 0 auto auto 0; width: 390px; height: 700px; border: 0; opacity: .01; pointer-events: none; z-index: -1; }

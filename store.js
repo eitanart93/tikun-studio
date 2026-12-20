@@ -1,5 +1,6 @@
 // העיצובים נשמרים קודם במכשיר ורק אחר כך נשלחים, כך שאין צורך ברשת כדי לעצב.
 const KEY = 'tikun-studio.designs', AUTH = 'tikun-studio.auth', ORDERS = 'tikun-studio.orders';
+const CATALOG = 'tikun-studio.catalog', CUSTOMERS = 'tikun-studio.customers', NEW = 'tikun-studio.new-orders';
 const read = (k, storage) => { try { return JSON.parse(storage.getItem(k)); } catch { return null; } };
 
 export const getAuth = (storage = localStorage) => read(AUTH, storage);
@@ -26,9 +27,30 @@ export const patch = (id, change, storage = localStorage) => write(list(storage)
 export const remove = (id, storage = localStorage) => write(list(storage).filter((d) => d.id !== id), storage);
 
 /** הזמנות האתר כפי ש-TIKUN OS כתב אותן לאחרונה. עיצוב שנשלח להזמנה שכבר נארזה נמחק מהמכשיר. */
-export const orders = (storage = localStorage) => { const a = read(ORDERS, storage); return Array.isArray(a) ? a : []; };
-export function setOrders(all, storage = localStorage) {
+export const groupOf = (key) => String(key).replace(/-\d{1,3}$/, ''); // כל הפריטים של אותה הזמנה
+const array = (k, storage) => { const a = read(k, storage); return Array.isArray(a) ? a : []; };
+export const orders = (storage = localStorage) => {
+  const got = array(ORDERS, storage), known = new Set(got.map((o) => groupOf(o.key)));
+  return [...newOrders(storage).filter((n) => !known.has(n.id)).flatMap((n) => n.entries.map((e) => ({ ...e, pending: true, problem: n.error || null }))), ...got];
+};
+export function setOrders(all, { opened = [], failed = {} } = {}, storage = localStorage) {
   storage.setItem(ORDERS, JSON.stringify(all));
-  const open = new Set(all.map((o) => o.key));
+  writeNew(newOrders(storage).filter((n) => !opened.includes(n.id)).map((n) => (failed[n.id] ? { ...n, error: failed[n.id] } : n)), storage);
+  const open = new Set(orders(storage).map((o) => o.key));
   write(list(storage).filter((d) => !d.order || (!d.sent && !d.hold) || open.has(d.order)), storage);
 }
+
+// ---- הזמנה שנכתבה כאן: נשארת במכשיר עד ש-TIKUN OS פותח אותה אצלו
+export const newOrders = (storage = localStorage) => array(NEW, storage);
+const writeNew = (all, storage) => storage.setItem(NEW, JSON.stringify(all));
+export const addOrder = (o, storage = localStorage) => writeNew([o, ...newOrders(storage).filter((n) => n.id !== o.id)], storage);
+export const patchOrder = (id, change, storage = localStorage) => writeNew(newOrders(storage).map((n) => (n.id === id ? { ...n, ...change } : n)), storage);
+export const dropOrder = (id, storage = localStorage) => writeNew(newOrders(storage).filter((n) => n.id !== id), storage);
+
+// ---- מוצרי החנות ומאגר הלקוחות, כפי ש-TIKUN OS כתב אותם
+export const catalog = (storage = localStorage) => array(CATALOG, storage);
+export const customers = (storage = localStorage) => array(CUSTOMERS, storage);
+export const setLists = ({ products, customers: people }, storage = localStorage) => {
+  if (products) storage.setItem(CATALOG, JSON.stringify(products));
+  if (people) storage.setItem(CUSTOMERS, JSON.stringify(people));
+};

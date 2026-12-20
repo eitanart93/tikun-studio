@@ -3,7 +3,7 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
-<meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'self'; style-src 'self'; font-src 'self'; img-src 'self' data:; connect-src 'self' https://api.github.com; worker-src 'self'; manifest-src 'self'; base-uri 'none'; form-action 'none'">
+<meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'self'; style-src 'self'; font-src 'self'; img-src 'self' data: https://cdn.shopify.com; connect-src 'self' https://api.github.com https://cdn.shopify.com; frame-src 'self'; worker-src 'self'; manifest-src 'self'; base-uri 'none'; form-action 'none'">
 <meta name="referrer" content="no-referrer">
 <meta name="robots" content="noindex, nofollow">
 <meta name="theme-color" content="#161c33">
@@ -23,7 +23,7 @@
 <main>
   <section id="link" aria-live="polite"></section>
   <section id="shop" hidden>
-    <h1>הזמנות מהאתר</h1>
+    <h1>הזמנות פתוחות</h1>
     <div id="orders"></div>
   </section>
   <h2 class="new">עיצוב חדש</h2>
@@ -31,7 +31,8 @@
     <a href="studio.html?p=kupa770"><img src="kupa770.jpg" alt="" width="360" height="360"><span>קופת 770</span></a>
     <a href="studio.html?p=mikdash"><img src="mikdash.jpg" alt="" width="360" height="360"><span>בית המקדש</span></a>
   </div>
-  <button class="describe" id="describe">הכנה מתיאור או מצילום מסך</button>
+  <button class="describe" id="describe">הזמנה או עיצוב מטקסט או מצילום מסך</button>
+  <div class="more"><button id="new-order">הזמנה חדשה</button><button id="people">לקוחות</button></div>
   <section id="briefs" aria-live="polite"></section>
   <h2 id="list-title">העיצובים שלי</h2>
   <div id="list"></div>

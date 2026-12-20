@@ -49,8 +49,14 @@ export function createClient({ owner, repo, token }, fetchFn = (...a) => fetch(.
     /** ההזמנות הפתוחות מהאתר. null כש-TIKUN OS עוד לא כתב אותן. */
     async orders() {
       const file = await read(`${base}/contents/orders.json`);
-      return file && (Array.isArray(file.data.orders) ? file.data.orders : []);
+      return file && { ...file.data, orders: Array.isArray(file.data.orders) ? file.data.orders : [] };
     },
+    /** מוצרי החנות והלקוחות. */
+    async lists() {
+      const [c, p] = await Promise.all(['catalog', 'customers'].map((n) => read(`${base}/contents/${n}.json`)));
+      return { products: c?.data.products, customers: p?.data.customers };
+    },
+    pushOrder: (order) => create(`intake/${order.id}.json`, `order ${order.id.slice(0, 8)}`, order),
     push: ({ thumb, sent, error, hold, ...design }) => create(`designs/${design.id}.json`, `design ${design.id.slice(0, 8)}`, design),
     pushBrief: (brief) => create(`briefs/${brief.id}.json`, `brief ${brief.id.slice(0, 8)}`, brief),
     answer: (id) => read(`${base}/contents/answers/${id}.json`),

@@ -22,20 +22,27 @@ export function draft(k, storage = localStorage) {
   return (at && all(storage).find((b) => b.id === at.id)?.items?.[at.n]) || null;
 }
 /** הטיוטה נשלחה להדפסה. כשכל הקופות של התיאור נשלחו הוא יורד מהמסך. */
-export function finish(k, storage = localStorage) {
+export function finish(k, design, storage = localStorage) {
   const at = parse(k), b = at && all(storage).find((x) => x.id === at.id);
   if (!b?.items) return;
   const done = [...new Set([...(b.done || []), at.n])];
-  if (done.length >= b.items.length) remove(b.id, storage); else patch(b.id, { done }, storage);
+  if (done.length >= b.items.length && !hasOrder(b)) remove(b.id, storage); else patch(b.id, { done, designs: { ...b.designs, [at.n]: design } }, storage);
 }
+/** יש בתיאור פרטי הזמנה, לא רק קופה לעיצוב. */
+export const hasOrder = (b) => !!(b.goods?.length || (b.order && ['phone', 'email', 'address', 'shipping', 'price', 'deadline'].some((k) => b.order[k])));
+/** התיאור שממנו הגיעה הטיוטה, או העיצוב שנעשה ממנה. */
+export const ofDraft = (k, storage = localStorage) => { const at = parse(k); return all(storage).find((b) => b.items && (at ? b.id === at.id : Object.values(b.designs || {}).includes(k))) || null; };
 
 /** תשובה בכתב לטיוטה: נשלחת כתיאור חדש עם כל מה שנאמר עד עכשיו. אם הקריאה תיכשל, הטיוטה הקודמת חוזרת. */
 export function reply(id, newId, text, storage = localStorage) {
   const b = all(storage).find((x) => x.id === id);
   if (!b?.items) return;
   const left = b.items.filter((_, n) => !b.done?.includes(n));
-  const round = { items: left.map(({ draft: d, questions, ...it }) => d || it), questions: [...(b.questions || []), ...left.flatMap((it) => it.questions || [])], reply: text };
-  const next = { id: newId, text: b.text, image: b.image, rounds: [...(b.rounds || []), round], before: { items: left, questions: b.questions || [], rounds: b.rounds || [] }, sent: false, items: null };
+  const round = { items: left.map(({ draft: d, questions, ...it }) => d || it), questions: [...(b.questions || []), ...left.flatMap((it) => it.questions || []), ...(b.goods || []).flatMap((g) => g.questions || [])], reply: text,
+    ...(b.goods || b.order ? { goods: b.goods || [], order: b.order || {} } : {}) };
+  // קופה שכבר עוצבה נשארת של ההזמנה, גם כשהתשובה נוגעת רק לשאר
+  const kept = [...(b.kept || []), ...b.items.flatMap((item, n) => (b.designs?.[n] ? [{ item, design: b.designs[n] }] : []))];
+  const next = { id: newId, text: b.text, image: b.image, rounds: [...(b.rounds || []), round], ...(kept.length ? { kept } : {}), before: { items: left, goods: b.goods, order: b.order, questions: b.questions || [], rounds: b.rounds || [] }, sent: false, items: null };
   write(all(storage).map((x) => (x.id === id ? next : x)), storage);
 }
 // כמה זמן בלי סימן מהמחשב עד שאומרים לבדוק אותו
@@ -58,8 +65,8 @@ export async function exchange(client, storage = localStorage) {
       continue;
     }
     // תשובה שלא נקראה לא מוחקת את הטיוטה שכבר הייתה
-    if (a.data.error && b.before) patch(b.id, { ...b.before, error: a.data.error, unread: b.rounds.at(-1).reply, before: null, done: [] }, storage);
-    else patch(b.id, { before: null, unread: null, items: Array.isArray(a.data.items) ? a.data.items : [], questions: a.data.questions || [], error: a.data.error || null, done: [] }, storage);
+    if (a.data.error && b.before) patch(b.id, { ...b.before, error: a.data.error, unread: b.rounds.at(-1).reply, before: null, done: [], designs: {} }, storage);
+    else patch(b.id, { before: null, unread: null, items: Array.isArray(a.data.items) ? a.data.items : [], questions: a.data.questions || [], error: a.data.error || null, goods: a.data.goods || [], order: a.data.order || null, done: [], designs: {} }, storage);
     await client.dropAnswer(b.id, a.sha);
   }
 }

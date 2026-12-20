@@ -1,4 +1,8 @@
-import { getAuth, setAuth, list, orders, remove, approve, toSend } from './store.js';
+import { getAuth, setAuth, list, orders, newOrders, dropOrder, customers, groupOf, remove, approve, toSend } from './store.js';
+import { BOX, drawerOf, photo, sized, ofOrder } from './models.js';
+import { orderForm, formOf } from './order-form.js';
+import { openShare } from './share.js';
+import { hold } from './transport.js';
 import { createClient } from './github.js';
 import { flush } from './outbox.js';
 import * as briefs from './briefs.js';
@@ -9,7 +13,6 @@ const sheet = $('sheet');
 let problem = null, sending = false;
 
 const texts = (d) => Object.entries(d.props || {}).filter(([k, v]) => (k.startsWith('כיתוב — ') || k === 'כיתוב בחזית') && v).map(([, v]) => String(v).replace(/\s*\n\s*/g, ' / '));
-const drawer = (d) => d.props?.['צבע המגירה'];
 
 function open(...kids) { shown = null; sheet.replaceChildren(...kids.filter((k) => k != null)); if (!sheet.open) sheet.showModal(); }
 sheet.addEventListener('click', (e) => { if (e.target === sheet) sheet.close(); });
@@ -19,7 +22,7 @@ function row(d) {
     d.thumb?.startsWith('data:image/') ? h('img', { src: d.thumb, alt: '' }) : h('div', { className: 'blank' }),
     h('div', {},
       h('b', {}, d.name || d.title),
-      h('p', {}, [d.name ? d.title : null, d.size, d.color, drawer(d) && `מגירה: ${drawer(d)}`, d.qty > 1 ? `${d.qty} יחידות` : null].filter(Boolean).join(', ')),
+      h('p', {}, [d.name ? d.title : null, d.size, d.color, drawerOf(d), d.qty > 1 ? `${d.qty} יחידות` : null].filter(Boolean).join(', ')),
       texts(d).length ? h('p', { dir: 'auto' }, texts(d).join(', ')) : null,
       h('div', { className: 'go' },
         h('span', { className: d.sent ? 'sent' : 'wait' }, d.hold ? 'אצל הלקוח, מחכה לאישור' : d.sent ? 'נשלח' : sending ? 'נשלח כעת' : 'ממתין לשליחה'),
@@ -29,20 +32,68 @@ function row(d) {
       d.hold ? h('button', { className: 'second', onclick: () => { approve(d.id); render(); if (getAuth()) push(); } }, 'הלקוח אישר, שליחה להדפסה') : null));
 }
 
-const BOX = { kupa770: 'קופת 770', mikdash: 'בית המקדש' };
 const METAL = { 'זהב': 'gold', 'כסף': 'silver', 'נחושת': 'copper' };
 const STATE = { ready: ['sent', 'קובץ ההדפסה מוכן במחשב'], sent: ['sent', 'נפתח בסלייסר'], printed: ['sent', 'הודפס'] };
-function orderRow(o) {
+const flat = (t) => String(t).replace(/\s*\n\s*/g, ' / ');
+function picOf(o) {
+  if (o.product) return METAL[o.color] ? `${o.product}-${METAL[o.color]}.jpg` : `${o.product}.jpg`;
+  const url = photo(o.title, o.options); return url && sized(url, 200);
+}
+const thumb = (src) => (src ? h('img', { src, alt: '' }) : h('div', { className: 'blank' }));
+const about = (o) => [...(o.product ? [o.size, o.color, drawerOf(o)] : (o.options || []).map(([, v]) => v)), o.qty > 1 ? `${o.qty} יחידות` : null].filter(Boolean).join(', ');
+function itemRow(o) {
   const mine = list().find((d) => d.order === o.key);
-  const [cls, label] = mine?.hold ? ['wait', 'אצל הלקוח, מחכה לאישור'] : mine && !mine.sent ? ['wait', 'ממתין לשליחה'] : STATE[o.status] || (mine ? ['sent', 'נשלח, מחכה ל-TIKUN OS'] : ['wait', 'לבדיקה ושליחה']);
-  return h('a', { className: 'row', href: `studio.html?o=${encodeURIComponent(o.key)}` },
-    BOX[o.product] && METAL[o.color] ? h('img', { src: `${o.product}-${METAL[o.color]}.jpg`, alt: '' }) : h('div', { className: 'blank' }),
-    h('div', {},
-      h('b', {}, h('bdi', {}, o.name || 'בלי שם'), ', ', h('bdi', {}, o.order)),
-      h('p', {}, [BOX[o.product], o.size, o.color, `מגירה: ${o.drawer}`, o.qty > 1 ? `${o.qty} יחידות` : null].filter(Boolean).join(', ')),
-      h('p', { dir: 'auto' }, (o.texts || []).map((t) => String(t).replace(/\s*\n\s*/g, ' / ')).join(', ') || 'בלי כיתוב אישי'),
-      o.problem ? h('p', { className: 'note' }, o.problem) : null,
-      h('div', { className: 'go' }, h('span', { className: cls }, label))));
+  const [cls, label] = mine?.hold ? ['wait', 'אצל הלקוח, מחכה לאישור'] : mine && !mine.sent ? ['wait', 'ממתין לשליחה'] : STATE[o.status] || (mine ? ['sent', 'נשלח, מחכה ל-TIKUN OS'] : o.product ? ['wait', 'לבדיקה ושליחה'] : ['wait', 'פתוח']);
+  const inside = [thumb(picOf(o)), h('div', {}, h('b', {}, o.product ? BOX[o.product] : o.title), h('p', {}, about(o)),
+    o.texts?.length ? h('p', { dir: 'auto' }, o.texts.map(flat).join(', ')) : o.product ? h('p', {}, 'בלי כיתוב אישי') : null,
+    o.problem ? h('p', { className: 'note' }, o.problem) : null, h('div', { className: 'go' }, h('span', { className: cls }, label)))];
+  return h('div', {}, o.product ? h('a', { className: 'row', href: `studio.html?o=${encodeURIComponent(o.key)}` }, ...inside) : h('button', { className: 'row', onclick: () => openOrder(groupOf(o.key)) }, ...inside),
+    mine?.hold ? h('button', { className: 'second', onclick: () => { approve(mine.id); render(); if (getAuth()) push(); } }, 'הלקוח אישר, שליחה להדפסה') : null);
+}
+function orderGroups() {
+  const groups = new Map();
+  for (const o of orders()) groups.set(groupOf(o.key), [...(groups.get(groupOf(o.key)) || []), o]);
+  return [...groups].map(([id, all]) => h('section', { className: 'order' },
+    h('button', { className: 'order-head', onclick: () => openOrder(id) }, h('span', {}, h('b', {}, h('bdi', {}, all[0].name || 'בלי שם')), h('span', {}, h('bdi', {}, all[0].order), all[0].shipping ? `, ${all[0].shipping}` : '', all[0].pending && !all[0].problem ? ', נשמרה כאן ומחכה למחשב' : '')), h('span', { className: 'text' }, 'פרטים')),
+    ...all.map(itemRow)));
+}
+const copyButton = (label, value) => { const b = h('button', { className: 'text', onclick: async () => { try { await navigator.clipboard.writeText(value); b.textContent = 'הועתק'; } catch { b.textContent = 'ההעתקה לא הצליחה'; } } }, label); return b; };
+const tel = (v) => h('a', { className: 'text', href: `tel:${v.replace(/[^\d+]/g, '')}` }, h('bdi', { dir: 'ltr' }, v));
+function openOrder(id) {
+  const all = orders().filter((o) => groupOf(o.key) === id), o = all[0], own = newOrders().find((n) => n.id === id);
+  if (!o) return;
+  open(h('h3', {}, h('bdi', {}, o.name || 'בלי שם')), h('p', {}, h('bdi', {}, o.order), `, ${new Date(o.created).toLocaleDateString('he-IL')}`),
+    o.problem && own ? h('p', { className: 'err' }, `המחשב לא פתח את ההזמנה: ${o.problem}`) : null,
+    o.phone ? h('p', {}, 'טלפון: ', tel(o.phone)) : null, h('p', {}, `משלוח: ${o.shipping || 'לא נקבע'}`),
+    o.address ? h('p', {}, 'כתובת: ', h('bdi', { className: 'strong' }, o.address)) : null, o.note ? h('p', { className: 'source', dir: 'auto' }, o.note) : null,
+    ...all.map((x) => h('p', {}, h('span', { className: 'strong' }, x.product ? BOX[x.product] : x.title), about(x) ? `: ${about(x)}` : '')),
+    own?.error ? h('button', { className: 'main', onclick: () => editOrder(own.form, { replaces: id }) }, 'תיקון ושמירה מחדש')
+      : h('button', { className: 'main', onclick: () => { sheet.close(); openShare(all.map((x) => ({ ...ofOrder(x), same: true })), { name: o.name }, (sent, name) => { hold(sent, name); render(); }); } }, 'תמונות לאישור הלקוח'),
+    h('div', { className: 'foot' }, h('button', { className: 'text', onclick: () => sheet.close() }, 'סגירה'), own?.error ? h('button', { className: 'text', onclick: () => { dropOrder(id); sheet.close(); render(); } }, 'מחיקה') : o.address ? copyButton('העתקת הכתובת', [o.name, o.phone, o.address].filter(Boolean).join('\n')) : null));
+}
+function editOrder(form, { source = [], replaces = null, briefId = null } = {}) {
+  open(...orderForm(h, form, { source, replaces, onClose: () => sheet.close(), onSaved: () => { if (briefId) briefs.remove(briefId); sheet.close(); render(); scrollTo(0, 0); if (getAuth()) push(); } }));
+  sheet.scrollTop = 0;
+}
+
+// ---- לקוחות
+function people() {
+  const find = h('input', { type: 'search', className: 'rtl', placeholder: 'שם, טלפון או עיר', autocomplete: 'off' }), out = h('div', {});
+  const draw = () => {
+    const q = find.value.trim().toLowerCase(), digits = q.replace(/\D/g, ''), all = customers();
+    const hit = all.filter((c) => !q || [c.name, c.address, c.email].some((v) => String(v || '').toLowerCase().includes(q)) || (digits.length > 2 && String(c.phone).replace(/\D/g, '').includes(digits)));
+    out.replaceChildren(...(hit.length ? hit.slice(0, 60).map((c) => h('button', { className: 'person', onclick: () => person(c) }, h('b', {}, h('bdi', {}, c.name)), h('span', {}, [c.orders.length === 1 ? 'הזמנה אחת' : `${c.orders.length} הזמנות`, c.address].filter(Boolean).join(', ')))) : [h('p', {}, all.length ? 'לא נמצא לקוח כזה.' : 'המאגר עוד לא הגיע מהמחשב. הוא מתעדכן כש-TIKUN OS פועל.')]));
+    if (hit.length > 60) out.append(h('p', {}, `מוצגים 60 מתוך ${hit.length}. חפשו כדי לצמצם.`));
+  };
+  find.oninput = draw; draw();
+  open(h('h3', {}, 'לקוחות'), h('label', {}, 'חיפוש', find), out, h('div', { className: 'foot' }, h('button', { className: 'text', onclick: () => sheet.close() }, 'סגירה')));
+}
+function person(c) {
+  open(h('h3', {}, h('bdi', {}, c.name)), c.phone ? h('p', {}, 'טלפון: ', tel(c.phone)) : null, c.email ? h('p', {}, 'אימייל: ', h('bdi', {}, c.email)) : null, c.address ? h('p', {}, 'כתובת: ', h('bdi', {}, c.address)) : null, c.notes ? h('p', { className: 'source', dir: 'auto' }, c.notes) : null,
+    h('h4', {}, 'הזמנות'), ...(c.orders.length ? c.orders.map((o) => h('p', {}, h('bdi', { className: 'strong' }, o.order), `, ${new Date(o.date).toLocaleDateString('he-IL')}: ${o.items}${o.total != null ? `, ${o.total} ₪` : ''}`)) : [h('p', {}, 'אין הזמנות.')]),
+    h('button', { className: 'main', onclick: () => editOrder({ ...formOf(null), customer: { name: c.name, phone: c.phone, email: c.email }, address: c.address }) }, 'הזמנה חדשה ללקוח'),
+    h('div', { className: 'foot' }, h('button', { className: 'text', onclick: people }, 'חזרה ללקוחות')));
+  sheet.scrollTop = 0;
 }
 
 // ---- הכנה מתיאור
@@ -62,7 +113,7 @@ const picture = (b) => `data:image/jpeg;base64,${b.image}`;
 
 function describe(from = {}) {
   let image = from.image || null;
-  const text = h('textarea', { rows: 5, maxLength: 4000, value: from.text || '', placeholder: 'לדוגמה: קופה 770 בינונית בכסף, בחזית "לזכר אברהם בן יצחק", ובצד ימין "משפחת כהן"' });
+  const text = h('textarea', { rows: 5, maxLength: 4000, value: from.text || '', placeholder: 'לדוגמה: קופה 770 בינונית בכסף, בחזית "לזכר אברהם בן יצחק". משלוח למשפחת כהן, הרצל 5, חיפה, 050-0000000' });
   const shot = h('img', { className: 'shot', alt: 'צילום המסך שנבחר', hidden: true });
   const drop = h('button', { className: 'text', hidden: true, onclick: () => show(null) }, 'הסרת התמונה');
   const show = (b64) => { image = b64; shot.hidden = drop.hidden = !b64; if (b64) shot.src = picture({ image }); };
@@ -73,15 +124,15 @@ function describe(from = {}) {
     try { show(await shrink(f)); } catch { err.textContent = 'התמונה לא נפתחה. נסו תמונה אחרת.'; } finally { go.disabled = false; pick.value = ''; }
   } });
   const go = h('button', { className: 'main', onclick: () => {
-    if (!text.value.trim() && !image) { err.textContent = 'כתבו תיאור או בחרו צילום מסך.'; return; }
+    if (!text.value.trim() && !image) { err.textContent = 'כתבו מה הוזמן או בחרו צילום מסך.'; return; }
     const id = crypto.randomUUID();
     try { briefs.add({ id, text: text.value.trim(), image }); } catch (e) { err.textContent = e.he || 'התיאור לא נשמר.'; return; }
     if (from.id) briefs.remove(from.id);
     openBrief(id); sheet.scrollTop = 0; render(); if (getAuth()) push();
   } }, 'שליחה לקריאה');
-  open(h('h3', {}, 'הכנה מתיאור'),
-    h('label', {}, 'תיאור הקופה', text), h('label', { className: 'pick' }, 'בחירת צילום מסך', pick), shot, drop,
-    h('p', {}, 'המחשב קורא את התיאור בעזרת Claude, כולל שמות שמופיעים בו, ומחזיר קופה לבדיקה. TIKUN OS צריך לפעול במחשב.'), err, go,
+  open(h('h3', {}, 'מטקסט או מצילום מסך'),
+    h('label', {}, 'מה הוזמן ולמי', text), h('label', { className: 'pick' }, 'בחירת צילום מסך', pick), shot, drop,
+    h('p', {}, 'המחשב קורא את הטקסט בעזרת Claude, כולל שם, טלפון וכתובת שמופיעים בו, ומחזיר קופות והזמנה לבדיקה. TIKUN OS צריך לפעול במחשב.'), err, go,
     h('div', { className: 'foot' }, h('button', { className: 'text', onclick: () => sheet.close() }, 'סגירה')));
   if (image) show(image);
 }
@@ -116,18 +167,30 @@ function openBrief(id, n = 0) {
   const said = (b.rounds || []).map((r) => h('p', { className: 'source', dir: 'auto' }, r.reply));
   if (!b.items) {
     open(h('h3', {}, b.rounds?.length ? 'התשובה בטיפול' : 'התיאור בטיפול'), steps(b), ...said.slice(-1), ...source(b), forget(b));
+  } else if (n === ORDER || (!b.items.length && (b.goods?.length || briefs.hasOrder(b)))) {
+    n = ORDER; openBriefOrder(b, said);
   } else {
     const it = b.items[n], s = it?.state || {}, notes = [...(b.questions || []), ...(it?.questions || [])], words = wordsOf(it), placed = (it?.draft?.texts || []).filter((t) => t.text);
-    open(h('h3', {}, it ? 'מה הבנתי מהתיאור' : 'התיאור לא הפך לקופה'),
-      it ? h('p', {}, [BOX[it.product], s.size, s.color, s.drawer === 'black' ? 'מגירה: שחור' : 'מגירה: חום', it.qty > 1 ? `${it.qty} יחידות` : null].filter(Boolean).join(', ')) : null,
+    open(h('h3', {}, it ? 'מה הבנתי מהתיאור' : 'התיאור לא הפך להזמנה'),
+      it ? h('p', {}, [BOX[it.product], s.size, s.color, s.drawer === 'black' ? 'מגירה שחורה' : null, it.qty > 1 ? `${it.qty} יחידות` : null].filter(Boolean).join(', ')) : null,
       ...(placed.length ? placed.map((t) => h('p', {}, `${t.location}: `, h('bdi', {}, t.text.replace(/\s*\n\s*/g, ' / ')))) : words ? [h('p', { dir: 'auto' }, words)] : []), b.error ? h('p', { className: 'err' }, b.error) : null, asks(notes),
       it || !b.error ? answerBox(b, n) : null,
       it ? h('p', {}, 'בדקו את הכיתוב אות באות מול המקור:') : null, ...source(b), ...said,
       it ? h('button', { className: 'main', onclick: () => location.assign(`studio.html?d=${briefs.key(b.id, n)}`) }, 'פתיחה בסימולטור')
         : h('button', { className: 'main', onclick: () => describe(b) }, 'תיקון ושליחה מחדש'),
+      it ? h('button', { className: 'second', onclick: () => editOrder(formOf(b), { briefId: b.id }) }, 'שמירה כהזמנה עם פרטי הלקוח') : null,
       forget(b));
   }
   shown = { id, n, look: look(b) };
+}
+const ORDER = -1; // במקום מספר של קופה: ההזמנה כולה
+function openBriefOrder(b, said) {
+  const o = b.order || {}, f = formOf(b), row = (label, v) => (v || v === 0 ? h('p', {}, `${label}: `, h('bdi', { className: 'strong' }, String(v))) : null);
+  open(h('h3', {}, 'מה הבנתי מההזמנה'), row('לקוח', o.name), row('טלפון', o.phone), row('אימייל', o.email), row('משלוח', o.shipping), row('כתובת', o.address), row('מחיר', o.price != null ? `${o.price} ₪` : ''), row('שולם', o.paid != null ? `${o.paid} ₪` : ''), row('עד', o.deadline), row('הערות', o.notes),
+    h('h4', {}, 'מוצרים'), ...f.items.map((i) => h('p', {}, h('span', { className: 'strong' }, i.product ? BOX[i.product] : i.title), ': ', [...(i.product ? [i.size || 'בלי גודל', i.color || 'בלי צבע', drawerOf(i)] : i.options.map(([, v]) => v)), `${i.qty} יח'`].filter(Boolean).join(', '), ...((i.product ? (i.state.texts || []).filter(Boolean).map(flat).join(', ') : i.text) ? ['. ', h('bdi', {}, i.product ? (i.state.texts || []).filter(Boolean).map(flat).join(', ') : flat(i.text))] : []))),
+    b.error ? h('p', { className: 'err' }, b.error) : null, asks([...(b.questions || []), ...f.items.flatMap((i) => i.questions || [])]),
+    h('button', { className: 'main', onclick: () => editOrder(f, { briefId: b.id }) }, 'בדיקה ושמירת ההזמנה'),
+    answerBox(b, ORDER), h('p', {}, 'המקור:'), ...source(b), ...said, forget(b));
 }
 function answerBox(b, n) {
   const text = h('textarea', { rows: 3, maxLength: 2000, value: b.unread || '', placeholder: 'לדוגמה: רק "כהן", בגב מימין. מגירה שחורה. החזית בסדר.' });
@@ -136,14 +199,14 @@ function answerBox(b, n) {
     if (!text.value.trim()) { err.textContent = 'כתבו תשובה לפני השליחה.'; text.focus(); return; }
     const id = crypto.randomUUID();
     try { briefs.reply(b.id, id, text.value.trim()); } catch (e) { err.textContent = e.he || 'התשובה לא נשמרה.'; return; }
-    openBrief(id, b.items.slice(0, n).filter((_, i) => !b.done?.includes(i)).length); sheet.scrollTop = 0; render(); if (getAuth()) push();
+    openBrief(id, n === ORDER ? ORDER : b.items.slice(0, n).filter((_, i) => !b.done?.includes(i)).length); sheet.scrollTop = 0; render(); if (getAuth()) push();
   } }, 'שליחת התשובה'));
 }
 function refreshBrief() {
   if (!shown) return;
   const b = briefs.all().find((x) => x.id === shown.id);
   if (!b || look(b) === shown.look) return;
-  openBrief(b.id, b.items?.length ? Math.min(shown.n, b.items.length - 1) : 0); sheet.scrollTop = 0;
+  openBrief(b.id, shown.n === ORDER ? ORDER : b.items?.length ? Math.min(shown.n, b.items.length - 1) : 0); sheet.scrollTop = 0;
 }
 setInterval(() => {
   const c = $('clock'), b = shown && briefs.all().find((x) => x.id === shown.id);
@@ -156,18 +219,19 @@ function briefRows(b) {
     h('div', {}, h('b', {}, title), sub ? h('p', { dir: 'auto' }, sub) : null, h('div', { className: 'go' }, h('span', { className: cls }, label))));
   const short = b.text.length > 90 ? `${b.text.slice(0, 90)}…` : b.text, own = b.image ? picture(b) : null;
   if (!b.items) { const reply = b.rounds?.at(-1)?.reply; return [line(own, reply ? 'תשובה לתיאור' : 'תיאור', reply || short, 'wait', STAGE[briefs.stage(b).at], 0)]; }
-  if (!b.items.length) return [line(own, 'התיאור לא הפך לקופה', b.error || b.questions.join(' ') || short, 'wait', 'לתיקון', 0)];
-  return b.items.map((it, n) => {
+  const whole = briefs.hasOrder(b) ? line(own || (b.goods?.length ? picOf(b.goods[0]) : null), `הזמנה${b.order?.name ? `: ${b.order.name}` : ''}`, [b.order?.address, b.order?.shipping, ...(b.goods || []).map((g) => g.title)].filter(Boolean).join(', '), 'wait', b.error ? 'התשובה לא נקראה' : 'לבדיקה ושמירה', ORDER) : null;
+  if (!b.items.length && !whole) return [line(own, 'התיאור לא הפך להזמנה', b.error || b.questions.join(' ') || short, 'wait', 'לתיקון', 0)];
+  return [whole, ...b.items.map((it, n) => {
     if (b.done?.includes(n)) return null;
     const s = it.state || {}, ask = b.error || b.questions?.length || it.questions?.length;
     return line(METAL[s.color] ? `${it.product}-${METAL[s.color]}.jpg` : `${it.product}.jpg`, [BOX[it.product], s.size, s.color].filter(Boolean).join(', '), wordsOf(it) || 'בלי כיתוב אישי', ask ? 'wait' : 'sent', b.error ? 'התשובה לא נקראה' : ask ? 'מוכן, יש מה לבדוק' : 'מוכן לבדיקה ושליחה', n);
-  }).filter(Boolean);
+  })].filter(Boolean);
 }
 // כל עוד המחשב קורא, התשובה נבדקת כל כמה שניות
 let timer = 0;
 function watch() {
   clearTimeout(timer);
-  if (getAuth() && !document.hidden && !problem && briefs.waiting().length) timer = setTimeout(async () => { problem = await flush(); render(); watch(); }, 5000);
+  if (getAuth() && !document.hidden && !problem && (briefs.waiting().length || newOrders().some((o) => !o.error))) timer = setTimeout(async () => { problem = await flush(); render(); watch(); }, 5000);
 }
 
 function askRemove(d) {
@@ -198,10 +262,10 @@ function connect() {
 }
 
 function render() {
-  const shop = orders();
-  $('shop').hidden = !getAuth();
-  $('orders').replaceChildren(...(shop.length ? shop.map(orderRow) : [h('p', { className: 'empty' }, 'אין הזמנות פתוחות. הזמנה חדשה תופיע כאן כש-TIKUN OS פועל במחשב.')]));
-  const all = list().filter((d) => !d.order), auth = getAuth(), waiting = toSend().length + briefs.waiting().filter((b) => !b.sent).length;
+  const shop = orderGroups();
+  $('shop').hidden = !getAuth() && !shop.length;
+  $('orders').replaceChildren(...(shop.length ? shop : [h('p', { className: 'empty' }, 'אין הזמנות פתוחות. הזמנה חדשה תופיע כאן כש-TIKUN OS פועל במחשב.')]));
+  const all = list().filter((d) => !d.order), auth = getAuth(), waiting = toSend().length + newOrders().filter((o) => !o.sent).length + briefs.waiting().filter((b) => !b.sent).length;
   $('link').replaceChildren(!auth
     ? h('div', { className: 'state ask' }, h('span', {}, 'האפליקציה עוד לא מחוברת. אפשר לעצב, והעיצובים יחכו כאן.'), h('button', { className: 'text', onclick: connect }, 'חיבור'))
     : problem ? h('div', { className: 'state ask' }, h('span', {}, problem), h('button', { className: 'text', onclick: problem.includes('חיבור.') ? push : connect }, problem.includes('חיבור.') ? 'ניסיון נוסף' : 'תיקון'))
@@ -213,6 +277,8 @@ function render() {
 async function push() { sending = true; render(); problem = await flush(); sending = false; render(); watch(); }
 
 $('describe').onclick = () => describe();
+$('new-order').onclick = () => editOrder(formOf(null));
+$('people').onclick = people;
 render();
 if (getAuth()) push();
 window.addEventListener('online', () => getAuth() && push());

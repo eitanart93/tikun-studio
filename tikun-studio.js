@@ -556,7 +556,7 @@
     [LIB + 'three@0.147.0/build/three.min.js', LIB + 'three@0.147.0/examples/js/controls/OrbitControls.js', LIB + 'three@0.147.0/examples/js/loaders/GLTFLoader.js', LIB + 'meshoptimizer@0.18.1/meshopt_decoder.js']
       .reduce(function (p, s) { return p.then(function () { return script(s); }); }, Promise.resolve())
       .then(function () { return font; }).then(init3d)
-      .catch(function () { loading3d = false; ui.load.textContent = T.err3d; });
+      .catch(function () { loading3d = false; ui.load.textContent = T.err3d; if (A && A.auto) A.auto(null, []); });
   }
   function init3d() {
     var THREE = window.THREE, cv = ui.cv, FOV = 30, reduce = matchMedia('(prefers-reduced-motion:reduce)').matches;
@@ -579,7 +579,8 @@
     loader.load(C.glb, function (g) {
       g.scene.traverse(function (o) { if (!o.isMesh) return; var n = o.name + '|' + (o.parent ? o.parent.name : ''); o.material = /Occluder/.test(n) ? dark : /BasePlinth|TopInner|WM/.test(n) ? wood : metal; });
       box.add(g.scene); ready3d = true; ui.load.style.display = 'none';
-    }, undefined, function () { ui.load.textContent = T.err3d; });
+      if (A && A.auto) setTimeout(function () { redraw(); A.auto(design(), shots()); }, 0); // רק תמונות, בלי עריכה
+    }, undefined, function () { ui.load.textContent = T.err3d; if (A && A.auto) A.auto(null, []); });
 
     // משטחי הכיתוב
     function decal(L, w, h) { var c = document.createElement('canvas'), m = new THREE.MeshBasicMaterial({ transparent: true, depthWrite: false, toneMapped: false, polygonOffset: true, polygonOffsetFactor: -2, polygonOffsetUnits: -2 }), q = new THREE.Mesh(new THREE.PlaneGeometry(w, h), m); q.position.set(L.pos[0], L.pos[1], L.pos[2]); q.rotation.y = L.rotY; q.visible = false; box.add(q); return { c: c, x: c.getContext('2d'), m: m, q: q, w: w, h: h, key: '' }; }

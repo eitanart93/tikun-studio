@@ -60,3 +60,13 @@ dialog .steps .now { color: var(--ink); font-weight: 700; } dialog .steps .now::
 @keyframes beat { 50% { box-shadow: 0 0 0 6px rgba(227, 176, 124, .25); } }
 @media (prefers-reduced-motion: reduce) { dialog .steps .now::before { animation: none; } }
 #clock { font-variant-numeric: tabular-nums; }
+.more { display: grid; grid-template-columns: 1fr 1fr; gap: 12px; margin-top: 4px; } .more button { min-height: 48px; color: var(--copper); font-weight: 600; }
+.order + .order { margin-top: 24px; }
+.order-head { display: flex; align-items: center; justify-content: space-between; gap: 12px; width: 100%; padding: 12px 0 8px; text-align: start; } .order-head b { display: block; font-size: 20px; overflow-wrap: anywhere; } .order-head > span > span { color: var(--soft); font-size: 15px; }
+.order .row { grid-template-columns: 64px minmax(0, 1fr); padding: 12px 0; } .order .row img, .order .row .blank { width: 64px; height: 64px; object-fit: cover; } .order .second { margin: 10px 0 14px; }
+.person { display: block; width: 100%; padding: 12px 0; border-bottom: 1px solid var(--line); text-align: start; } .person b, .person span { display: block; } .person span { color: var(--soft); font-size: 15px; }
+dialog h4 { margin: 26px 0 0; font-size: 18px; font-weight: 700; } dialog .strong { color: var(--ink); } dialog a.text { display: inline-flex; align-items: center; min-height: 44px; }
+dialog input.rtl { direction: rtl; text-align: right; }
+dialog select { display: block; width: 100%; height: 48px; margin-top: 6px; padding: 0 12px; border: 0; border-radius: 4px; background: #fbf6e9; color: #1c2138; font: inherit; }
+dialog .pair { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 0 12px; align-items: end; }
+dialog fieldset { margin: 14px 0 0; padding: 0 0 8px; border: 0; border-bottom: 1px solid var(--line); } dialog legend { padding: 0; font-weight: 700; font-size: 17px; }

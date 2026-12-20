@@ -1,4 +1,5 @@
 // באפליקציה: העיצוב נשמר במכשיר ונשלח למאגר הפרטי, ומשם TIKUN OS מושך אותו למרכז ההדפסות.
+import { companions } from './models.js';
 import { list, orders, save, saveHeld } from './store.js';
 import { flush } from './outbox.js';
 import { draft, finish } from './briefs.js';
@@ -11,16 +12,22 @@ export const TEXT = {
 };
 export async function send(design) {
   save(design);
-  finish(new URLSearchParams(location.search).get('d')); // טיוטה שהוכנה מתיאור
+  finish(new URLSearchParams(location.search).get('d'), design.id); // טיוטה שהוכנה מתיאור
   await Promise.race([flush(), new Promise((ok) => setTimeout(ok, 6000))]);
 }
 // הלקוח מקבל תמונות, והעיצוב מחכה במכשיר עד שהוא מאשר
-export const share = (design, pics) => openShare(design, pics, () => {
-  saveHeld(design);
-  const query = new URLSearchParams(location.search);
-  finish(query.get('d'));
-  if (!design.order) history.replaceState(null, '', `studio.html?d=${design.id}`);
+export const share = (design, pics) => openShare([
+  { key: 'now', title: design.title, sub: [design.size, design.color].filter(Boolean).join(', '), same: true, got: { design, pics } },
+  ...companions(location.search, design.name),
+], { name: design.name, back: 'חזרה לעריכה' }, (sent, name) => {
+  hold(sent, name);
+  if (sent.includes(design)) finish(new URLSearchParams(location.search).get('d'), design.id);
+  if (!design.order && sent.includes(design)) history.replaceState(null, '', `studio.html?d=${design.id}`);
 });
+/** כל קופה שנמסרה ללקוח מחכה לאישור שלו. מוצר בלי סימולטור אין מה לשמור. */
+export function hold(sent, name) {
+  for (const d of sent.filter((x) => x.id)) { const { from, ...design } = d; saveHeld({ ...design, name: design.name || name }); finish(from, d.id); }
+}
 export const done = () => location.assign('./');
 export const close = () => location.assign('./');
 export async function load(id, key) {
