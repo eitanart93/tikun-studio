@@ -1,6 +1,6 @@
 // העיצובים נשמרים קודם במכשיר ורק אחר כך נשלחים, כך שאין צורך ברשת כדי לעצב.
 const KEY = 'tikun-studio.designs', AUTH = 'tikun-studio.auth', ORDERS = 'tikun-studio.orders';
-const CATALOG = 'tikun-studio.catalog', CUSTOMERS = 'tikun-studio.customers', NEW = 'tikun-studio.new-orders';
+const CATALOG = 'tikun-studio.catalog', CUSTOMERS = 'tikun-studio.customers', NEW = 'tikun-studio.new-orders', PRINT = 'tikun-studio.print', JOBS = 'tikun-studio.jobs';
 const read = (k, storage) => { try { return JSON.parse(storage.getItem(k)); } catch { return null; } };
 
 export const getAuth = (storage = localStorage) => read(AUTH, storage);
@@ -21,7 +21,7 @@ export function save(design, storage = localStorage) {
 }
 /** אצל הלקוח לאישור: נשמר במכשיר ולא נשלח להדפסה. */
 export const saveHeld = (design, storage = localStorage) => save({ ...design, hold: true }, storage);
-export const approve = (id, storage = localStorage) => patch(id, { hold: false }, storage);
+export const approve = (id, change = {}, storage = localStorage) => patch(id, { ...change, hold: false }, storage);
 export const toSend = (storage = localStorage) => list(storage).filter((d) => !d.sent && !d.hold);
 export const patch = (id, change, storage = localStorage) => write(list(storage).map((d) => (d.id === id ? { ...d, ...change } : d)), storage);
 export const remove = (id, storage = localStorage) => write(list(storage).filter((d) => d.id !== id), storage);
@@ -33,7 +33,8 @@ export const orders = (storage = localStorage) => {
   const got = array(ORDERS, storage), known = new Set(got.map((o) => groupOf(o.key)));
   return [...newOrders(storage).filter((n) => !known.has(n.id)).flatMap((n) => n.entries.map((e) => ({ ...e, pending: true, problem: n.error || null }))), ...got];
 };
-export function setOrders(all, { opened = [], failed = {} } = {}, storage = localStorage) {
+export function setOrders(all, { opened = [], failed = {}, jobs } = {}, storage = localStorage) {
+  if (jobs) storage.setItem(JOBS, JSON.stringify(jobs));
   storage.setItem(ORDERS, JSON.stringify(all));
   writeNew(newOrders(storage).filter((n) => !opened.includes(n.id)).map((n) => (failed[n.id] ? { ...n, error: failed[n.id] } : n)), storage);
   const open = new Set(orders(storage).map((o) => o.key));
@@ -50,7 +51,12 @@ export const dropOrder = (id, storage = localStorage) => writeNew(newOrders(stor
 // ---- מוצרי החנות ומאגר הלקוחות, כפי ש-TIKUN OS כתב אותם
 export const catalog = (storage = localStorage) => array(CATALOG, storage);
 export const customers = (storage = localStorage) => array(CUSTOMERS, storage);
-export const setLists = ({ products, customers: people }, storage = localStorage) => {
+/** לאילו מדפסות נכנס כל חלק של קופה, והשמות שלהן. */
+export const printSetup = (storage = localStorage) => read(PRINT, storage) || {};
+/** מה קרה במחשב לעיצוב שנשלח מכאן: { status, problem }. */
+export const jobOf = (id, storage = localStorage) => read(JOBS, storage)?.[id] || null;
+export const setLists = ({ products, customers: people, print }, storage = localStorage) => {
+  if (print) storage.setItem(PRINT, JSON.stringify(print));
   if (products) storage.setItem(CATALOG, JSON.stringify(products));
   if (people) storage.setItem(CUSTOMERS, JSON.stringify(people));
 };

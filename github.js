@@ -54,11 +54,14 @@ export function createClient({ owner, repo, token }, fetchFn = (...a) => fetch(.
     /** מוצרי החנות והלקוחות. */
     async lists() {
       const [c, p] = await Promise.all(['catalog', 'customers'].map((n) => read(`${base}/contents/${n}.json`)));
-      return { products: c?.data.products, customers: p?.data.customers };
+      return { products: c?.data.products, customers: p?.data.customers, print: c?.data.boxes ? { boxes: c.data.boxes, printers: c.data.printers } : undefined };
     },
     pushOrder: (order) => create(`intake/${order.id}.json`, `order ${order.id.slice(0, 8)}`, order),
     push: ({ thumb, sent, error, hold, ...design }) => create(`designs/${design.id}.json`, `design ${design.id.slice(0, 8)}`, design),
     pushBrief: (brief) => create(`briefs/${brief.id}.json`, `brief ${brief.id.slice(0, 8)}`, brief),
+    /** בקשה ל-Raspberry Pi: לקרוא את המדפסות, או להשהות, להמשיך ולעצור. */
+    control: (c) => create(`control/${c.id}.json`, 'control', c),
+    printers: async () => (await read(`${base}/contents/printers.json`))?.data || null,
     answer: (id) => read(`${base}/contents/answers/${id}.json`),
     /** המחשב התחיל לקרוא את התיאור. null כל עוד לא. */
     progress: async (id) => (await read(`${base}/contents/progress/${id}.json`))?.data || null,

@@ -1,8 +1,10 @@
-import { getAuth, setAuth, list, orders, newOrders, dropOrder, customers, groupOf, remove, approve, toSend } from './store.js';
+import { getAuth, setAuth, list, orders, newOrders, dropOrder, customers, groupOf, remove, approve, save, jobOf, toSend } from './store.js';
 import { BOX, drawerOf, photo, sized, ofOrder } from './models.js';
 import { orderForm, formOf } from './order-form.js';
 import { openShare } from './share.js';
 import { shrink } from './shrink.js';
+import { choose, partsOf } from './print-sheet.js';
+import { watchPrinters } from './printers.js';
 import { hold } from './transport.js';
 import { createClient } from './github.js';
 import { flush } from './outbox.js';
@@ -18,19 +20,40 @@ const texts = (d) => Object.entries(d.props || {}).filter(([k, v]) => (k.startsW
 function open(...kids) { shown = null; sheet.replaceChildren(...kids.filter((k) => k != null)); if (!sheet.open) sheet.showModal(); }
 sheet.addEventListener('click', (e) => { if (e.target === sheet) sheet.close(); });
 
+const JOB = { new: ['wait', 'הגיע למחשב, הקובץ עוד לא מוכן'], ready: ['sent', 'קובץ ההדפסה מוכן במחשב'], sent: ['sent', 'נפתח בסלייסר'], printed: ['sent', 'הודפס'], packed: ['sent', 'נארז'] };
+const stateOf = (d) => (d.hold ? ['wait', 'אצל הלקוח, מחכה לאישור'] : d.sent ? JOB[jobOf(d.id)?.status] || ['wait', 'נשלח, מחכה למחשב'] : ['wait', sending ? 'נשלח כעת' : 'ממתין לשליחה']);
+const later = () => { render(); if (getAuth()) push(); };
+/** הלקוח אישר: בוחרים מדפסות ושולחים. */
+async function approved(d) {
+  const parts = partsOf(d), c = parts?.length ? await choose({ title: 'שליחה להדפסה', parts, chosen: d.printers }) : {};
+  if (c) { approve(d.id, c.printers ? { printers: c.printers } : {}); later(); }
+}
+/** הדפסה חוזרת היא עבודה חדשה במחשב, עם אותם כיתובים וצבעים. from: עיצוב שנשלח, או שורה של הזמנה. */
+async function printAgain(from) {
+  const c = await choose({ title: 'הדפסה נוספת', note: 'תיפתח עבודה חדשה עם אותם כיתובים וצבעים.', parts: partsOf(from), chosen: from.printers, qty: from.qty || 1 });
+  if (!c) return;
+  const { order, orderName, hold: _, sent, error, key, parts, status, problem: __, ...rest } = from;
+  const d = key ? { name: rest.name, title: rest.product ? BOX[rest.product] : rest.title, product: rest.product, size: rest.size, color: rest.color, drawer: rest.drawer, state: rest.state, again: { order: key } } : { ...rest, again: order ? { order } : { design: from.id } };
+  try { save({ ...d, v: 1, id: crypto.randomUUID(), qty: c.qty, printers: c.printers, created: new Date().toISOString() }); } catch (e) { open(h('h3', {}, 'לא נשלח'), h('p', { className: 'err' }, e.he || 'העבודה לא נשמרה. נסו שוב.'), h('div', { className: 'foot' }, h('button', { className: 'text', onclick: () => sheet.close() }, 'סגירה'))); return; }
+  later();
+}
+
 function row(d) {
+  const [cls, label] = stateOf(d), note = d.sent && jobOf(d.id)?.problem, pic = d.thumb?.startsWith('data:image/') ? d.thumb : d.product && picOf(d);
   return h('article', { className: 'row' },
-    d.thumb?.startsWith('data:image/') ? h('img', { src: d.thumb, alt: '' }) : h('div', { className: 'blank' }),
+    thumb(pic),
     h('div', {},
       h('b', {}, d.name || d.title),
       h('p', {}, [d.name ? d.title : null, d.size, d.color, drawerOf(d), d.qty > 1 ? `${d.qty} יחידות` : null].filter(Boolean).join(', ')),
       texts(d).length ? h('p', { dir: 'auto' }, texts(d).join(', ')) : null,
+      note ? h('p', { className: 'note' }, note) : null,
       h('div', { className: 'go' },
-        h('span', { className: d.sent ? 'sent' : 'wait' }, d.hold ? 'אצל הלקוח, מחכה לאישור' : d.sent ? 'נשלח' : sending ? 'נשלח כעת' : 'ממתין לשליחה'),
+        h('span', { className: cls }, d.again ? `${label} (הדפסה נוספת)` : label),
         h('span', {},
-          h('button', { className: 'text', onclick: () => location.assign(`studio.html?d=${d.id}`) }, d.hold ? 'פתיחה' : 'עותק לעריכה'), ' ',
+          d.product && d.state ? h('button', { className: 'text', onclick: () => location.assign(`studio.html?d=${d.id}`) }, d.hold ? 'פתיחה' : 'עותק לעריכה') : null, ' ',
           h('button', { className: 'text', onclick: () => askRemove(d) }, 'מחיקה'))),
-      d.hold ? h('button', { className: 'second', onclick: () => { approve(d.id); render(); if (getAuth()) push(); } }, 'הלקוח אישר, שליחה להדפסה') : null));
+      d.hold ? h('button', { className: 'second', onclick: () => approved(d) }, 'הלקוח אישר, שליחה להדפסה')
+        : d.sent ? h('button', { className: 'second', onclick: () => printAgain(d) }, 'הדפסה נוספת') : null));
 }
 
 const METAL = { 'זהב': 'gold', 'כסף': 'silver', 'נחושת': 'copper' };
@@ -49,7 +72,8 @@ function itemRow(o) {
     o.texts?.length ? h('p', { dir: 'auto' }, o.texts.map(flat).join(', ')) : o.product ? h('p', {}, 'בלי כיתוב אישי') : null,
     o.problem ? h('p', { className: 'note' }, o.problem) : null, h('div', { className: 'go' }, h('span', { className: cls }, label)))];
   return h('div', {}, o.product ? h('a', { className: 'row', href: `studio.html?o=${encodeURIComponent(o.key)}` }, ...inside) : h('button', { className: 'row', onclick: () => openOrder(groupOf(o.key)) }, ...inside),
-    mine?.hold ? h('button', { className: 'second', onclick: () => { approve(mine.id); render(); if (getAuth()) push(); } }, 'הלקוח אישר, שליחה להדפסה') : null);
+    mine?.hold ? h('button', { className: 'second', onclick: () => approved(mine) }, 'הלקוח אישר, שליחה להדפסה')
+      : ['sent', 'printed'].includes(o.status) && o.parts ? h('button', { className: 'second', onclick: () => printAgain(o) }, 'הדפסה נוספת') : null);
 }
 function orderGroups() {
   const groups = new Map();
@@ -75,6 +99,14 @@ function openOrder(id) {
 function editOrder(form, { source = [], replaces = null, briefId = null } = {}) {
   open(...orderForm(h, form, { source, replaces, onClose: () => sheet.close(), onSaved: () => { if (briefId) briefs.remove(briefId); sheet.close(); render(); scrollTo(0, 0); if (getAuth()) push(); } }));
   sheet.scrollTop = 0;
+}
+
+// ---- מדפסות
+function machines() {
+  if (!getAuth()) { connect(); return; }
+  const out = h('div', {});
+  open(h('h3', {}, 'מדפסות'), out, h('div', { className: 'foot' }, h('button', { className: 'text', onclick: () => sheet.close() }, 'סגירה')));
+  sheet.addEventListener('close', watchPrinters(h, out), { once: true });
 }
 
 // ---- לקוחות
@@ -268,6 +300,7 @@ async function push() { sending = true; render(); problem = await flush(); sendi
 $('describe').onclick = () => describe();
 $('new-order').onclick = () => editOrder(formOf(null));
 $('people').onclick = people;
+$('printers').onclick = machines;
 render();
 if (getAuth()) push();
 window.addEventListener('online', () => getAuth() && push());

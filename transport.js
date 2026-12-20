@@ -5,13 +5,26 @@ import { createClient } from './github.js';
 import { flush } from './outbox.js';
 import { draft, finish } from './briefs.js';
 import { openShare } from './share.js';
+import { choose, partsOf } from './print-sheet.js';
 
 export const TEXT = {
   go: 'שליחה להדפסה', shareLabel: 'תמונות לאישור הלקוח', busy: 'שומר ושולח', ready: 'העיצוב נשמר',
   fail: 'העיצוב לא נשמר. נסו שוב.',
-  proof: 'העיצוב נשמר באייפון ונשלח ל-TIKUN OS. שם נוצר ממנו קובץ הדפסה.',
+  proof: 'העיצוב נשמר באייפון ונשלח ל-TIKUN OS. שם נוצר ממנו קובץ לכל מדפסת.',
 };
-export async function send(design) {
+/** הזמנה שהקובץ שלה כבר נשלח למדפסת לא משתנה יותר: מה שנערך עכשיו הופך לעבודה נפרדת. */
+export function detach(design, o) {
+  if (!design.order || !['sent', 'printed'].includes(o?.status)) return design;
+  const { order, orderName, ...rest } = design;
+  return { ...rest, name: `${rest.name || ''} ${orderName || ''}`.trim() };
+}
+export async function send(opened) {
+  const design = detach(opened, orders().find((o) => o.key === opened.order)), parts = partsOf(opened), apart = design !== opened;
+  if (parts?.length) {
+    const c = await choose({ title: 'שליחה להדפסה', note: apart ? 'ההזמנה הזאת כבר נשלחה למדפסת, ולכן תיפתח עבודה נוספת.' : '', parts, chosen: opened.printers });
+    if (!c) throw Object.assign(new Error('cancel'), { he: 'העיצוב לא נשלח. אפשר להמשיך לערוך.' });
+    design.printers = c.printers;
+  }
   save(design);
   finish(new URLSearchParams(location.search).get('d'), design.id); // טיוטה שהוכנה מתיאור
   await Promise.race([flush(), new Promise((ok) => setTimeout(ok, 6000))]);

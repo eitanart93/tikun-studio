@@ -23,3 +23,4 @@
 .pf .pf-busy { color: #e3b07c; }
 iframe.shots { position: fixed; inset: 0 auto auto 0; width: 390px; height: 700px; border: 0; opacity: .01; pointer-events: none; z-index: -1; }
 .pf input[type=text] { direction: rtl; text-align: right; }
+.pf select, .pf input[type=number] { display: block; width: 100%; height: 48px; box-sizing: border-box; margin-top: 6px; padding: 0 12px; border: 0; border-radius: 4px; background: #fbf6e9; color: #1c2138; font: inherit; font-size: 17px; }
