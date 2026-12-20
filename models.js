@@ -44,6 +44,11 @@ function goods(key, title, options = [], qty = 1, text = '', name = '') {
   return { key, title, sub: values.join(', '), load: async () => ({ design: { title, values, qty, name }, pics: [{ label: [title, ...values].join(', '), text, url: await storePicture(title, options) }] }) };
 }
 
+/** הטלפון שנרשם בהזמנה של העיצוב הזה, או בתיאור שממנו הוא הוכן. */
+export function phoneFor(query, design) {
+  const q = new URLSearchParams(query), key = design.order || q.get('o');
+  return (key && orders().find((o) => o.key === key)?.phone) || briefs.ofDraft(q.get('d'))?.order?.phone || '';
+}
 /** מה עוד אפשר לצרף להודעה. same: של אותו לקוח, ולכן מצורף מעצמו. */
 export function companions(query, name = '') {
   const q = new URLSearchParams(query), d = q.get('d'), o = q.get('o'), out = [], seen = new Set([`d=${d}`, `o=${o}`]);

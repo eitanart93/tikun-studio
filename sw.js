@@ -1,5 +1,5 @@
 // עובד גם בלי קליטה: כל האפליקציה, כולל ספריות התלת-ממד, נשמרת במכשיר. רשת קודם, כדי שגרסה חדשה תיכנס מיד.
-const CACHE = 'tikun-studio-v6';
+const CACHE = 'tikun-studio-v7';
 const CDN = 'https://cdn.jsdelivr.net/npm/';
 const LIBS = ['three@0.147.0/build/three.min.js', 'three@0.147.0/examples/js/controls/OrbitControls.js', 'three@0.147.0/examples/js/loaders/GLTFLoader.js', 'meshoptimizer@0.18.1/meshopt_decoder.js'].map((f) => CDN + f);
 const FILES = ['./', 'home.css', 'home.js', 'store.js', 'github.js', 'outbox.js', 'briefs.js', 'transport.js', 'share.js', 'share.css', 'models.js', 'order-form.js', 'studio.html', 'studio-page.css', 'studio-page.js', 'tikun-studio.js', 'kupa770.glb', 'mikdash.glb', 'kupa770.jpg', 'mikdash.jpg', 'kupa770-gold.jpg', 'kupa770-silver.jpg', 'kupa770-copper.jpg', 'mikdash-gold.jpg', 'mikdash-silver.jpg', 'mikdash-copper.jpg', 'TaameyFrankCLM-Medium.ttf', 'manifest.webmanifest', 'icon-180.png', 'icon-512.png'];

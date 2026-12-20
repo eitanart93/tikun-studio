@@ -68,7 +68,7 @@ function openOrder(id) {
     o.address ? h('p', {}, 'כתובת: ', h('bdi', { className: 'strong' }, o.address)) : null, o.note ? h('p', { className: 'source', dir: 'auto' }, o.note) : null,
     ...all.map((x) => h('p', {}, h('span', { className: 'strong' }, x.product ? BOX[x.product] : x.title), about(x) ? `: ${about(x)}` : '')),
     own?.error ? h('button', { className: 'main', onclick: () => editOrder(own.form, { replaces: id }) }, 'תיקון ושמירה מחדש')
-      : h('button', { className: 'main', onclick: () => { sheet.close(); openShare(all.map((x) => ({ ...ofOrder(x), same: true })), { name: o.name }, (sent, name) => { hold(sent, name); render(); }); } }, 'תמונות לאישור הלקוח'),
+      : h('button', { className: 'main', onclick: () => { sheet.close(); openShare(all.map((x) => ({ ...ofOrder(x), same: true })), { name: o.name, phone: o.phone }, (sent, name) => { hold(sent, name); render(); }); } }, 'תמונות לאישור הלקוח'),
     h('div', { className: 'foot' }, h('button', { className: 'text', onclick: () => sheet.close() }, 'סגירה'), own?.error ? h('button', { className: 'text', onclick: () => { dropOrder(id); sheet.close(); render(); } }, 'מחיקה') : o.address ? copyButton('העתקת הכתובת', [o.name, o.phone, o.address].filter(Boolean).join('\n')) : null));
 }
 function editOrder(form, { source = [], replaces = null, briefId = null } = {}) {

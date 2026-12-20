@@ -1,5 +1,5 @@
 // באפליקציה: העיצוב נשמר במכשיר ונשלח למאגר הפרטי, ומשם TIKUN OS מושך אותו למרכז ההדפסות.
-import { companions } from './models.js';
+import { companions, phoneFor } from './models.js';
 import { list, orders, save, saveHeld } from './store.js';
 import { flush } from './outbox.js';
 import { draft, finish } from './briefs.js';
@@ -19,7 +19,7 @@ export async function send(design) {
 export const share = (design, pics) => openShare([
   { key: 'now', title: design.title, sub: [design.size, design.color].filter(Boolean).join(', '), same: true, got: { design, pics } },
   ...companions(location.search, design.name),
-], { name: design.name, back: 'חזרה לעריכה' }, (sent, name) => {
+], { name: design.name, phone: phoneFor(location.search, design), back: 'חזרה לעריכה' }, (sent, name) => {
   hold(sent, name);
   if (sent.includes(design)) finish(new URLSearchParams(location.search).get('d'), design.id);
   if (!design.order && sent.includes(design)) history.replaceState(null, '', `studio.html?d=${design.id}`);

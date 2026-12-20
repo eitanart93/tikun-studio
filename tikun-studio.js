@@ -721,17 +721,19 @@
       cam.position.copy(p0); cam.aspect = a0; ctl.target.copy(t0); cam.lookAt(t0); redraw(); R.render(scene, cam);
       return out.toDataURL('image/jpeg', 0.82);
     }
-    // תמונות גדולות ללקוח: הקופה כולה, ותקריב לכל מקום שיש בו כיתוב
+    // תמונות גדולות ללקוח: הקופה כולה, תקריב לכל מקום שיש בו כיתוב, ותמונה אחת לכל הגב
+    function isBack(i) { return i >= 0 && P.locs[i].dir[2] === -1; }
     function shots() {
       if (!ready3d || fin) return [];
       var Z = 1200, p0 = cam.position.clone(), t0 = ctl.target.clone(), a0 = cam.aspect, r0 = R.getPixelRatio(), act = S.active, mode = S.mode, out = [];
       var list = [-1].concat(filled()); if (!has(0) && fixedText()) list.splice(1, 0, 0);
+      var back = list.filter(isBack); list = list.filter(function (i) { return !isBack(i) || i === back[0]; });
       S.active = -1; S.mode = 'real'; redraw(); R.setPixelRatio(1); R.setSize(Z, Z, false); cam.aspect = 1; cam.updateProjectionMatrix();
       list.forEach(function (i) {
-        var q = pose(i), c = document.createElement('canvas'), x = c.getContext('2d'); c.width = c.height = Z;
+        var all = isBack(i), q = pose(all ? { dir: [0, 0.08, -1], tgt: P.home.tgt, vw: P.home.vw, vh: P.home.vh, w: P.home.w, h: P.home.h } : i), c = document.createElement('canvas'), x = c.getContext('2d'); c.width = c.height = Z;
         cam.position.copy(q.p); cam.lookAt(q.t); key.position.copy(q.p).add(new THREE.Vector3(-80, 160, 0)); R.render(scene, cam);
         x.fillStyle = '#26325a'; x.fillRect(0, 0, Z, Z); x.drawImage(cv, 0, 0, Z, Z);
-        out.push({ label: i < 0 ? C.title : LOC_UI[i], text: i < 0 ? '' : has(i) ? wrapped(i) : fixedText(), url: c.toDataURL('image/jpeg', 0.88) });
+        out.push({ label: i < 0 ? C.title : all ? (RTL ? 'גב הקופה' : 'Back') : LOC_UI[i], text: i < 0 ? '' : all ? back.map(wrapped).join('\n') : has(i) ? wrapped(i) : fixedText(), url: c.toDataURL('image/jpeg', 0.88) });
       });
       S.active = act; S.mode = mode; R.setPixelRatio(r0); R.setSize(W0, H0, false); cam.aspect = a0; cam.updateProjectionMatrix();
       cam.position.copy(p0); ctl.target.copy(t0); cam.lookAt(t0); redraw(); R.render(scene, cam);
