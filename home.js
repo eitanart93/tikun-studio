@@ -283,4 +283,13 @@ render();
 if (getAuth()) push();
 window.addEventListener('online', () => getAuth() && push());
 document.addEventListener('visibilitychange', () => { if (!document.hidden && getAuth()) push(); });
-if ('serviceWorker' in navigator) navigator.serviceWorker.register('sw.js');
+// אפליקציה במסך הבית נשארת פתוחה ברקע ימים. בכל חזרה אליה בודקים אם יש גרסה חדשה, ועוברים אליה כשאין חלון פתוח.
+if ('serviceWorker' in navigator) {
+  const sw = navigator.serviceWorker; let fresh = false;
+  const move = () => { if (fresh && !sending && !document.querySelector('dialog[open]')) location.reload(); };
+  if (sw.controller) sw.addEventListener('controllerchange', () => { fresh = true; move(); });
+  const check = () => sw.register('sw.js', { updateViaCache: 'none' }).then((r) => r.update()).catch(() => {});
+  check();
+  document.addEventListener('visibilitychange', () => { if (!document.hidden) { move(); check(); } });
+  sheet.addEventListener('close', () => setTimeout(move, 1500));
+}
