@@ -1,8 +1,9 @@
 // The 3D engraving editor as a page of its own. The same file runs in TIKUN OS and in the iPhone app;
 // transport.js is what differs: here it opens a print job, in the app it queues the design for GitHub.
 import * as transport from './transport.js';
+import { freeEdit } from './free-edit.js';
 
-const { TEXT, send, done, close, load, share } = transport; // share: only where the platform has it
+const { TEXT, send, done, close, load, share, edit } = transport; // share: only where the platform has it
 
 const SIZES = ['קטן', 'בינוני', 'גדול', 'ענק'], COLORS = ['זהב', 'כסף', 'נחושת'];
 // letters per text, the same limits the store uses for each size
@@ -35,7 +36,7 @@ else if (!P) {
     product, title: P.title, rtl: true, price: 0, font: 'TaameyFrankCLM-Medium.ttf', glb: `${product}.glb`,
     variants: SIZES.flatMap((o1, i) => COLORS.map((o2, j) => ({ id: i * 10 + j + 1, o1, o2, o3: null, price: 0, avail: true, max: P.max[i] }))).filter((v) => !order || (v.o1 === saved.size && v.o2 === saved.color)),
     app: {
-      ...TEXT, fields, state: saved?.state || null, close, done,
+      ...TEXT, fields, ...(edit && !shots ? { edit: freeEdit(el, { edit, editor: () => window.TIKUN_STUDIO.app.editor, qty, locked: !!order }) } : {}), state: saved?.state || null, close, done,
       send: (d) => send(pack(d)),
       ...(shots ? { auto: (d, pics) => shots(d && pack(d), pics) } : {}),
       ...(share ? { share: (d, pics) => share(pack(d), pics) } : {}),

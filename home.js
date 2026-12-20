@@ -2,6 +2,7 @@ import { getAuth, setAuth, list, orders, newOrders, dropOrder, customers, groupO
 import { BOX, drawerOf, photo, sized, ofOrder } from './models.js';
 import { orderForm, formOf } from './order-form.js';
 import { openShare } from './share.js';
+import { shrink } from './shrink.js';
 import { hold } from './transport.js';
 import { createClient } from './github.js';
 import { flush } from './outbox.js';
@@ -97,18 +98,6 @@ function person(c) {
 }
 
 // ---- הכנה מתיאור
-const MAX_IMAGE = 900000; // תווי base64. GitHub מחזיר קובץ עד 1MB בקריאה אחת
-async function shrink(file) {
-  const url = await new Promise((ok, no) => { const r = new FileReader(); r.onload = () => ok(r.result); r.onerror = no; r.readAsDataURL(file); });
-  const img = h('img'); await new Promise((ok, no) => { img.onload = ok; img.onerror = no; img.src = url; });
-  for (let edge = 2000; edge >= 500; edge *= 0.8) {
-    const k = Math.min(1, edge / Math.max(img.naturalWidth, img.naturalHeight)), c = h('canvas', { width: Math.round(img.naturalWidth * k), height: Math.round(img.naturalHeight * k) }), g = c.getContext('2d');
-    g.fillStyle = '#fff'; g.fillRect(0, 0, c.width, c.height); g.drawImage(img, 0, 0, c.width, c.height);
-    const out = c.toDataURL('image/jpeg', 0.85).split(',')[1];
-    if (out && out.length <= MAX_IMAGE) return out;
-  }
-  throw new Error('size');
-}
 const picture = (b) => `data:image/jpeg;base64,${b.image}`;
 
 function describe(from = {}) {

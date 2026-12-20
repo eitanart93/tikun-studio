@@ -10,3 +10,13 @@ body { font: 400 16px/1.5 -apple-system, "SF Hebrew", "IBM Plex Sans Hebrew", sy
 .sp-miss { max-width: 34rem; margin: 20vh auto 0; padding: 0 24px; text-align: center; font-size: 18px; }
 .sp-miss a { color: #e3b07c; }
 .sp-order { margin: 24px 0 0; font-size: 17px; font-weight: 600; }
+.sp-edit { margin: 0 0 22px; padding: 0 0 18px; border-bottom: 1px solid rgba(239, 230, 214, .2); font-size: 16px; }
+.sp-edit > label { display: block; font-size: 15px; color: #c9c1b6; }
+.sp-edit textarea { display: block; width: 100%; box-sizing: border-box; margin-top: 6px; padding: 12px 14px; border: 1px solid rgba(239, 230, 214, .5); border-radius: 4px; background: #fbf6e9; color: #1c2138; font: inherit; font-size: 17px; resize: vertical; text-align: start; }
+.sp-edit .sp-row { display: flex; align-items: center; justify-content: space-between; gap: 12px; margin-top: 10px; }
+.sp-edit button, .sp-edit .sp-pick { min-height: 44px; padding: 0; border: 0; background: none; color: #e3b07c; font: inherit; font-weight: 600; cursor: pointer; }
+.sp-edit .sp-pick { position: relative; display: inline-flex; align-items: center; } .sp-edit .sp-pick input { position: absolute; inset: 0; width: 100%; opacity: 0; cursor: pointer; } .sp-edit .sp-pick.is-off { opacity: .5; }
+.sp-edit .sp-go { padding: 0 18px; border-radius: 4px; background: #9a551f; color: #fff; }
+.sp-edit img { display: block; max-width: 100%; max-height: 180px; margin-top: 10px; border-radius: 4px; }
+.sp-edit p { margin: 10px 0 0; } .sp-edit p:empty, .sp-edit [hidden] { display: none; } .sp-edit ul { margin: 8px 0 0; padding-inline-start: 20px; color: #ffb9a8; }
+.sp-edit textarea:focus-visible, .sp-edit button:focus-visible, .sp-edit .sp-pick:focus-within { outline: 2px solid #e3b07c; outline-offset: 2px; }

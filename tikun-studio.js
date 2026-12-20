@@ -361,6 +361,7 @@
     head.appendChild(ht); head.appendChild(u.x); panel.appendChild(head);
 
     var wrap = el('div', 'tkst__wrap'), sc = u.scroll = el('div', 'tkst__scroll');
+    if (A && A.edit) sc.appendChild(A.edit);
     function optRow(label, list, refs, make, pick) {
       var r = el('div', 'tkst__opt'), box = el('div', 'tkst__row'); r.appendChild(el('span', null, label));
       box.setAttribute('role', 'group'); box.setAttribute('aria-label', label);
@@ -517,6 +518,13 @@
     return { product: C.product, size: S.size, color: S.color, props: props(), thumb: view ? view.shot() : '',
       state: { size: S.size, color: S.color, front: S.front, texts: S.texts.slice(), scale: S.scale.slice(), drawer: S.drawer } };
   }
+  // עריכה חופשית: העיצוב כולו מתחלף בבת אחת. מחזיר את המקומות שהכיתוב בהם לא נכנס ונחתך
+  if (A) A.editor = { design: design, apply: function (n) {
+    ['size', 'color', 'front', 'drawer'].forEach(function (k) { S[k] = n[k]; }); S.scale = n.scale.slice();
+    S.texts = n.texts.map(function (t, i) { return t.split(/\r?\n/).slice(0, rowsOf(i)).join('\n'); }); clampAll(); paint();
+    if (view) view.fly(-1);
+    return P.locs.map(function (_, i) { return i; }).filter(function (i) { return S.texts[i] !== n.texts[i]; }).map(function (i) { return LOC_UI[i]; });
+  } };
   function runApp() {
     busy = true; paint(); ui.err.textContent = '';
     Promise.resolve().then(function () { return A.send(design()); }).then(function (res) { return Promise.resolve(finale()).then(function () { busy = false; running = false; A.done(res); }); })

@@ -1,8 +1,8 @@
 // עובד גם בלי קליטה: כל האפליקציה, כולל ספריות התלת-ממד, נשמרת במכשיר. רשת קודם, כדי שגרסה חדשה תיכנס מיד.
-const CACHE = 'tikun-studio-v7';
+const CACHE = 'tikun-studio-v8';
 const CDN = 'https://cdn.jsdelivr.net/npm/';
 const LIBS = ['three@0.147.0/build/three.min.js', 'three@0.147.0/examples/js/controls/OrbitControls.js', 'three@0.147.0/examples/js/loaders/GLTFLoader.js', 'meshoptimizer@0.18.1/meshopt_decoder.js'].map((f) => CDN + f);
-const FILES = ['./', 'home.css', 'home.js', 'store.js', 'github.js', 'outbox.js', 'briefs.js', 'transport.js', 'share.js', 'share.css', 'models.js', 'order-form.js', 'studio.html', 'studio-page.css', 'studio-page.js', 'tikun-studio.js', 'kupa770.glb', 'mikdash.glb', 'kupa770.jpg', 'mikdash.jpg', 'kupa770-gold.jpg', 'kupa770-silver.jpg', 'kupa770-copper.jpg', 'mikdash-gold.jpg', 'mikdash-silver.jpg', 'mikdash-copper.jpg', 'TaameyFrankCLM-Medium.ttf', 'manifest.webmanifest', 'icon-180.png', 'icon-512.png'];
+const FILES = ['./', 'home.css', 'home.js', 'store.js', 'github.js', 'outbox.js', 'briefs.js', 'transport.js', 'share.js', 'share.css', 'models.js', 'order-form.js', 'studio.html', 'studio-page.css', 'studio-page.js', 'free-edit.js', 'shrink.js', 'tikun-studio.js', 'kupa770.glb', 'mikdash.glb', 'kupa770.jpg', 'mikdash.jpg', 'kupa770-gold.jpg', 'kupa770-silver.jpg', 'kupa770-copper.jpg', 'mikdash-gold.jpg', 'mikdash-silver.jpg', 'mikdash-copper.jpg', 'TaameyFrankCLM-Medium.ttf', 'manifest.webmanifest', 'icon-180.png', 'icon-512.png'];
 self.addEventListener('install', (e) => e.waitUntil(caches.open(CACHE).then((c) => c.addAll([...FILES.map((f) => new Request(f, { cache: 'reload' })), ...LIBS])).then(() => self.skipWaiting())));
 self.addEventListener('activate', (e) => e.waitUntil(caches.keys().then((all) => Promise.all(all.filter((k) => k.startsWith('tikun-studio-') && k !== CACHE).map((k) => caches.delete(k)))).then(() => self.clients.claim())));
 self.addEventListener('fetch', (e) => {

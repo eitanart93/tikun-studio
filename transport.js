@@ -1,6 +1,7 @@
 // באפליקציה: העיצוב נשמר במכשיר ונשלח למאגר הפרטי, ומשם TIKUN OS מושך אותו למרכז ההדפסות.
 import { companions, phoneFor } from './models.js';
-import { list, orders, save, saveHeld } from './store.js';
+import { getAuth, list, orders, save, saveHeld } from './store.js';
+import { createClient } from './github.js';
 import { flush } from './outbox.js';
 import { draft, finish } from './briefs.js';
 import { openShare } from './share.js';
@@ -27,6 +28,25 @@ export const share = (design, pics) => openShare([
 /** כל קופה שנמסרה ללקוח מחכה לאישור שלו. מוצר בלי סימולטור אין מה לשמור. */
 export function hold(sent, name) {
   for (const d of sent.filter((x) => x.id)) { const { from, ...design } = d; saveHeld({ ...design, name: design.name || name }); finish(from, d.id); }
+}
+/** עריכה חופשית של העיצוב הפתוח: הבקשה עוברת דרך המאגר הפרטי, והמחשב מחזיר את העיצוב אחרי השינוי. */
+export async function edit({ text, image, design }, stage, signal, { client, every = 2500, id = crypto.randomUUID() } = {}) {
+  const auth = getAuth();
+  if (!client && !auth) throw Object.assign(new Error('auth'), { he: 'האפליקציה לא מחוברת. החיבור נמצא במסך הראשי.' });
+  const c = client || createClient(auth), { product, size, color, props, qty } = design, began = Date.now();
+  await c.pushBrief({ v: 1, id, text, image, edit: { id, product, size, color, props, qty } });
+  stage('sent');
+  for (let reading = false; ;) {
+    if (signal?.aborted) throw new DOMException('', 'AbortError');
+    const a = await c.answer(id);
+    if (a) {
+      await c.dropAnswer(id, a.sha);
+      if (a.data.error || !a.data.edit) throw Object.assign(new Error('answer'), { he: a.data.error || 'המחשב לא הבין את הבקשה. צריך להפעיל מחדש את TIKUN OS.' });
+      return a.data.edit;
+    }
+    if (!reading && await c.progress(id)) { reading = true; stage('reading'); } else if (!reading && Date.now() - began > 60000) stage('slow');
+    await new Promise((ok) => setTimeout(ok, every));
+  }
 }
 export const done = () => location.assign('./');
 export const close = () => location.assign('./');
