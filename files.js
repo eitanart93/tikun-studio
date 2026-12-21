@@ -43,7 +43,15 @@ const line = (p, names) => [names[p.printer] || p.printer, p.material, p.color, 
   .flatMap((x, i) => [i ? ', ' : null, h('bdi', {}, x)]).filter(Boolean);
 
 /** ref: { design } או { order }. prints: מה שהמחשב הכין, פלטה אחת לכל שורה. */
-export function filesSheet({ title, ref, prints = [] }, { client = createClient(getAuth()), every } = {}) {
+/** הקבצים של העבודה, אחד לכל חלק וחומר, מתוך רשימת הפלטות. */
+export const outputsOf = (prints = []) => [...new Map(prints.map((p) => [p.output, p])).values()];
+/** תיבות סימון, אחת לכל אפשרות. מחזיר את הצומת ואת מה שמסומן. */
+function ticks(h, list, label) {
+  const rows = list.map((it) => { const c = h('input', { type: 'checkbox', checked: true }); return { it, c, node: h('label', { className: 'pf-model' }, c, h('span', {}, ...label(it))) }; });
+  return { rows, picked: () => rows.filter((r) => r.c.checked).map((r) => r.it) };
+}
+
+export function filesSheet({ title, ref, prints = [], paint = '' }, { client = createClient(getAuth()), every } = {}) {
   if (!document.querySelector('link[href="share.css"]')) document.head.append(h('link', { rel: 'stylesheet', href: 'share.css' }));
   const { printers: names = {}, direct = [] } = printSetup();
   const ctl = new AbortController();
@@ -71,7 +79,12 @@ export function filesSheet({ title, ref, prints = [] }, { client = createClient(
       can ? h('button', { className: 'pf-go', onclick: async () => { try { await navigator.share({ files, title }); } catch (e) { if (e.name !== 'AbortError') err.textContent = 'השיתוף לא הצליח.'; } } }, files.length === 1 ? 'שיתוף הקובץ' : `שיתוף ${files.length} הקבצים`)
         : h('div', {}, ...files.map((f) => h('a', { className: 'pf-file', href: URL.createObjectURL(f), download: f.name }, `שמירת ${f.name}`))));
   });
-  const opener = (slicer) => run({ what: 'open', slicer }, async (a) => { result.replaceChildren(h('p', { className: 'pf-state' }, a.text)); });
+  const outs = outputsOf(prints), parts = ticks(h, outs, (p) => [h('b', {}, p.part), h('span', {}, ...line({ ...p, plates: 1 }, names))]);
+  const opener = (slicer) => {
+    const chosen = parts.picked().map((p) => p.output);
+    if (outs.length && !chosen.length) { err.textContent = 'סמנו לפחות חלק אחד.'; return; }
+    return run({ what: 'open', slicer, ...(outs.length > 1 && chosen.length < outs.length ? { outputs: chosen } : {}) }, async (a) => { result.replaceChildren(h('p', { className: 'pf-state' }, a.text)); });
+  };
 
   // הדפסה ישירה: רק אחרי אישור שהמשטח ריק והחומר הנכון טעון
   function confirm(p) {
@@ -89,7 +102,8 @@ export function filesSheet({ title, ref, prints = [] }, { client = createClient(
 
   const box = h('dialog', { className: 'pf' }, h('h3', {}, 'קבצים והדפסה'), title ? h('p', {}, h('bdi', {}, title)) : null,
     h('h4', {}, 'קובץ STL'), h('p', {}, 'קובץ לכל חלק, עם החריטה, מוכן לשליחה מהאייפון לאן שרוצים.'), btn('הכנת קובצי STL', stl),
-    h('h4', {}, 'פתיחה בסלייסר במחשב'), h('div', { className: 'pf-pair' }, btn('OrcaSlicer', () => opener('orca'), 'second'), btn('Bambu Studio', () => opener('bambu'), 'second')),
+    paint ? h('p', { className: 'pf-paint' }, 'לצביעה ידנית: ', h('b', {}, h('bdi', {}, paint))) : null,
+    h('h4', {}, 'פתיחה בסלייסר במחשב'), ...(outs.length > 1 ? [h('p', {}, 'החלקים שייפתחו, כל אחד בחלון משלו:'), ...parts.rows.map((r) => r.node)] : []), h('div', { className: 'pf-pair' }, btn('OrcaSlicer', () => opener('orca'), 'second'), btn('Bambu Studio', () => opener('bambu'), 'second')),
     h('h4', {}, 'הדפסה ישירה'), ...(prints.length ? prints.map((p) => btn(h('span', {}, h('b', {}, p.part), h('span', {}, ...line(p, names))), () => confirm(p), 'pf-model pf-print'))
       : [h('p', {}, 'קובץ ההדפסה עוד לא מוכן במחשב.')]),
     state, err, result,
@@ -99,26 +113,29 @@ export function filesSheet({ title, ref, prints = [] }, { client = createClient(
   return box;
 }
 
-/** כמה קופות בפרויקט אחד בסלייסר: פרויקט לכל מדפסת וחומר, וכל חלק עם הפריסט של החומר שלו. items: [{ title, sub, ref }]. */
+/** כמה מוצרים בפרויקט אחד בסלייסר: פרויקט לכל מדפסת וחומר, וכל חלק עם הפריסט של החומר שלו. items: [{ title, sub, ref, prints }]. */
 export function togetherSheet(items, { client = createClient(getAuth()), every } = {}) {
   if (!document.querySelector('link[href="share.css"]')) document.head.append(h('link', { rel: 'stylesheet', href: 'share.css' }));
   const ctl = new AbortController(), state = h('p', { className: 'pf-busy', role: 'status' }), err = h('p', { className: 'pf-err', role: 'alert' }), result = h('div', {});
   const rows = items.map((it) => { const c = h('input', { type: 'checkbox', checked: true }); return { it, c, node: h('label', { className: 'pf-model' }, c, h('span', {}, h('b', {}, h('bdi', {}, it.title)), it.sub ? h('span', {}, h('bdi', {}, it.sub)) : null)) }; });
+  const allMats = [...new Set(items.flatMap((it) => (it.prints || []).map((p) => p.material)))], mats = ticks(h, allMats, (m) => [h('b', {}, h('bdi', {}, m))]);
   const buttons = [];
   const go = (slicer) => async () => {
-    const together = rows.filter((r) => r.c.checked).map((r) => r.it.ref);
-    if (!together.length) { err.textContent = 'בחרו לפחות קופה אחת.'; return; }
+    const together = rows.filter((r) => r.c.checked).map((r) => r.it.ref), materials = mats.picked();
+    if (!together.length) { err.textContent = 'בחרו לפחות מוצר אחד.'; return; }
+    if (allMats.length && !materials.length) { err.textContent = 'סמנו לפחות חומר אחד.'; return; }
     err.textContent = ''; result.replaceChildren(); buttons.forEach((b) => { b.disabled = true; });
     try {
-      const a = await follow(client, { what: 'open', slicer, together }, (t) => { state.textContent = t; }, { every, signal: ctl.signal });
+      const a = await follow(client, { what: 'open', slicer, together, ...(materials.length < allMats.length ? { materials } : {}) }, (t) => { state.textContent = t; }, { every, signal: ctl.signal });
       state.textContent = '';
       if (a.ok) result.replaceChildren(h('p', { className: 'pf-state' }, a.text)); else err.textContent = a.error || 'הבקשה לא בוצעה.';
     } catch (e) { if (!e.stopped) { state.textContent = ''; err.textContent = e.he || 'הבקשה לא נשלחה.'; } } finally { buttons.forEach((b) => { b.disabled = false; }); }
   };
   const btn = (label, slicer, cls) => { const b = h('button', { className: cls, onclick: go(slicer) }, label); buttons.push(b); return b; };
-  const box = h('dialog', { className: 'pf' }, h('h3', {}, 'כמה קופות בפרויקט אחד'),
-    h('p', {}, 'ייפתח פרויקט אחד לכל מדפסת וחומר, וכל קופה על פלטה משלה. כך כל חלק נשאר עם הפריסט של החומר שלו: הגגות בסילק בפרויקט אחד והבסיסים ב-PLA+ בפרויקט אחר. אפשר לסדר אותם יחד על פלטה אחת ב-Orca.'),
-    h('fieldset', {}, h('legend', {}, 'הקופות'), ...rows.map((r) => r.node)),
+  const box = h('dialog', { className: 'pf' }, h('h3', {}, 'כמה מוצרים בפרויקט אחד'),
+    h('p', {}, 'ייפתח פרויקט אחד לכל מדפסת וחומר, וכל מוצר על פלטה משלו. כך כל חלק נשאר עם הפריסט של החומר שלו: הגגות בסילק בפרויקט אחד והבסיסים ב-PLA+ בפרויקט אחר. אפשר לסדר אותם יחד על פלטה אחת ב-Orca.'),
+    h('fieldset', {}, h('legend', {}, 'המוצרים'), ...rows.map((r) => r.node)),
+    allMats.length > 1 ? h('fieldset', {}, h('legend', {}, 'החלקים, לפי חומר'), ...mats.rows.map((r) => r.node)) : null,
     btn('פתיחה ב-OrcaSlicer', 'orca', 'pf-go'), btn('פתיחה ב-Bambu Studio', 'bambu', 'second'),
     state, err, result, h('div', { className: 'pf-foot' }, h('button', { onclick: () => box.close() }, 'סגירה')));
   box.addEventListener('close', () => { ctl.abort(); box.remove(); });

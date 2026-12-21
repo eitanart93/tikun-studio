@@ -67,6 +67,7 @@ function picOf(o) {
   if (o.product) return METAL[o.color] ? `${o.product}-${METAL[o.color]}.jpg` : `${o.product}.jpg`;
   const url = photo(o.title, o.options); return url && sized(url, 200);
 }
+const big = (url) => (url.startsWith('http') ? sized(url, 900) : url);
 const thumb = (src) => (src ? h('img', { src, alt: '' }) : h('div', { className: 'blank' }));
 const about = (o) => [...(o.product ? [o.size, o.color, drawerOf(o)] : (o.options || []).map(([, v]) => v)), o.qty > 1 ? `${o.qty} יחידות` : null].filter(Boolean).join(', ');
 function itemRow(o) {
@@ -74,11 +75,12 @@ function itemRow(o) {
   const [cls, label] = mine?.hold ? ['wait', 'אצל הלקוח, מחכה לאישור'] : mine && !mine.sent ? ['wait', 'ממתין לשליחה'] : STATE[o.status] || (mine ? ['sent', 'נשלח, מחכה ל-TIKUN OS'] : o.product ? ['wait', 'לבדיקה ושליחה'] : ['wait', 'פתוח']);
   const inside = [thumb(picOf(o)), h('div', {}, h('b', {}, o.product ? BOX[o.product] : o.title), h('p', {}, about(o)),
     o.texts?.length ? h('p', { dir: 'auto' }, o.texts.map(flat).join(', ')) : o.product ? h('p', {}, 'בלי כיתוב אישי') : null,
+    o.paint ? h('p', { className: 'paint' }, 'לצביעה: ', h('bdi', {}, o.paint)) : null,
     o.problem ? h('p', { className: 'note' }, o.problem) : null, h('div', { className: 'go' }, h('span', { className: cls }, label)))];
   return h('div', {}, o.product ? h('a', { className: 'row', href: `studio.html?o=${encodeURIComponent(o.key)}` }, ...inside) : h('button', { className: 'row', onclick: () => openOrder(groupOf(o.key)) }, ...inside),
     mine?.hold ? h('button', { className: 'second', onclick: () => approved(mine) }, 'הלקוח אישר, שליחה להדפסה')
       : ['sent', 'printed'].includes(o.status) && o.parts ? h('button', { className: 'second', onclick: () => printAgain(o) }, 'הדפסה נוספת') : null,
-    o.product && !mine?.hold && MADE.includes(o.status) ? h('button', { className: 'second', onclick: () => filesSheet({ title: [o.name, o.order].filter(Boolean).join(', '), ref: { order: o.key }, prints: o.prints }) }, 'קבצים והדפסה') : null);
+    (o.product || o.prints?.length) && !mine?.hold && MADE.includes(o.status) ? h('button', { className: 'second', onclick: () => filesSheet({ title: [o.name, o.order, o.product ? null : o.title].filter(Boolean).join(', '), ref: { order: o.key }, prints: o.prints, paint: o.paint }) }, 'קבצים והדפסה') : null);
 }
 function orderGroups() {
   const groups = new Map();
@@ -96,7 +98,10 @@ function openOrder(id) {
     o.problem && own ? h('p', { className: 'err' }, `המחשב לא פתח את ההזמנה: ${o.problem}`) : null,
     o.phone ? h('p', {}, 'טלפון: ', tel(o.phone)) : null, h('p', {}, `משלוח: ${o.shipping || 'לא נקבע'}`),
     o.address ? h('p', {}, 'כתובת: ', h('bdi', { className: 'strong' }, o.address)) : null, o.note ? h('p', { className: 'source', dir: 'auto' }, o.note) : null,
-    ...all.map((x) => h('p', {}, h('span', { className: 'strong' }, x.product ? BOX[x.product] : x.title), about(x) ? `: ${about(x)}` : '')),
+    ...all.map((x) => h('div', {}, h('p', {}, h('span', { className: 'strong' }, x.product ? BOX[x.product] : x.title), about(x) ? `: ${about(x)}` : ''),
+      // a product painted by hand: the store's picture of the variant the customer chose is the preview
+      !x.product && picOf(x) ? h('img', { className: 'variant', src: big(picOf(x)), alt: `${x.title}, ${about(x)}` }) : null,
+      x.paint ? h('p', { className: 'paint' }, 'לצביעה ידנית: ', h('bdi', {}, x.paint)) : null)),
     own?.error ? h('button', { className: 'main', onclick: () => editOrder(own.form, { replaces: id }) }, 'תיקון ושמירה מחדש')
       : h('button', { className: 'main', onclick: () => { sheet.close(); openShare(all.map((x) => ({ ...ofOrder(x), same: true })), { name: o.name, phone: o.phone }, (sent, name) => { hold(sent, name); render(); }); } }, 'תמונות לאישור הלקוח'),
     h('div', { className: 'foot' }, h('button', { className: 'text', onclick: () => sheet.close() }, 'סגירה'), own?.error ? h('button', { className: 'text', onclick: () => { dropOrder(id); sheet.close(); render(); } }, 'מחיקה') : o.address ? copyButton('העתקת הכתובת', [o.name, o.phone, o.address].filter(Boolean).join('\n')) : null));
@@ -289,8 +294,8 @@ function connect() {
 
 /** הקופות שקובץ ההדפסה שלהן כבר נעשה במחשב, לפתיחה יחד */
 function made() {
-  const mine = list().filter((d) => !d.order && d.sent && d.product && MADE.includes(jobOf(d.id)?.status)).map((d) => ({ title: d.name || d.title, sub: [d.title, d.size, d.color].filter(Boolean).join(', '), ref: { design: d.id } }));
-  const shop = orders().filter((o) => o.product && !list().find((d) => d.order === o.key)?.hold && MADE.includes(o.status)).map((o) => ({ title: o.name || o.order, sub: [BOX[o.product], o.size, o.color, o.order].filter(Boolean).join(', '), ref: { order: o.key } }));
+  const mine = list().filter((d) => !d.order && d.sent && d.product && MADE.includes(jobOf(d.id)?.status)).map((d) => ({ title: d.name || d.title, sub: [d.title, d.size, d.color].filter(Boolean).join(', '), ref: { design: d.id }, prints: jobOf(d.id)?.prints }));
+  const shop = orders().filter((o) => (o.product || o.prints?.length) && !list().find((d) => d.order === o.key)?.hold && MADE.includes(o.status)).map((o) => ({ title: o.name || o.order, sub: [o.product ? BOX[o.product] : o.title, o.size, o.color, o.paint, o.order].filter(Boolean).join(', '), ref: { order: o.key }, prints: o.prints }));
   return [...shop, ...mine];
 }
 
