@@ -5,7 +5,7 @@ import { openShare } from './share.js';
 import { shrink } from './shrink.js';
 import { choose, partsOf } from './print-sheet.js';
 import { watchPrinters } from './printers.js';
-import { filesSheet } from './files.js';
+import { filesSheet, togetherSheet } from './files.js';
 import { hold } from './transport.js';
 import { createClient } from './github.js';
 import { flush } from './outbox.js';
@@ -287,6 +287,13 @@ function connect() {
       auth ? h('button', { className: 'text', onclick: () => { setAuth(null); problem = null; sheet.close(); render(); } }, 'ניתוק מהמכשיר') : null));
 }
 
+/** הקופות שקובץ ההדפסה שלהן כבר נעשה במחשב, לפתיחה יחד */
+function made() {
+  const mine = list().filter((d) => !d.order && d.sent && d.product && MADE.includes(jobOf(d.id)?.status)).map((d) => ({ title: d.name || d.title, sub: [d.title, d.size, d.color].filter(Boolean).join(', '), ref: { design: d.id } }));
+  const shop = orders().filter((o) => o.product && !list().find((d) => d.order === o.key)?.hold && MADE.includes(o.status)).map((o) => ({ title: o.name || o.order, sub: [BOX[o.product], o.size, o.color, o.order].filter(Boolean).join(', '), ref: { order: o.key } }));
+  return [...shop, ...mine];
+}
+
 function render() {
   const shop = orderGroups();
   $('shop').hidden = !getAuth() && !shop.length;
@@ -298,6 +305,7 @@ function render() {
       : h('div', { className: 'state' }, h('span', {}, sending ? 'שולח' : waiting ? `${waiting} ממתינים לשליחה` : 'מחובר ל-TIKUN OS'), h('button', { className: 'text', onclick: waiting && !sending ? push : connect }, waiting && !sending ? 'שליחה' : 'הגדרות')));
   $('briefs').replaceChildren(...briefs.all().flatMap(briefRows));
   $('list').replaceChildren(...(all.length ? all.map(row) : [h('p', { className: 'empty' }, 'עיצוב שתסיימו יופיע כאן.')]));
+  const many = made(); $('together').hidden = many.length < 2; $('together').onclick = () => togetherSheet(made());
   refreshBrief();
 }
 async function push() { sending = true; render(); problem = await flush(); sending = false; render(); watch(); }
