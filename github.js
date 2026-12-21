@@ -54,7 +54,7 @@ export function createClient({ owner, repo, token }, fetchFn = (...a) => fetch(.
     /** מוצרי החנות והלקוחות. */
     async lists() {
       const [c, p] = await Promise.all(['catalog', 'customers'].map((n) => read(`${base}/contents/${n}.json`)));
-      return { products: c?.data.products, customers: p?.data.customers, print: c?.data.boxes ? { boxes: c.data.boxes, printers: c.data.printers } : undefined };
+      return { products: c?.data.products, customers: p?.data.customers, print: c?.data.boxes ? { boxes: c.data.boxes, printers: c.data.printers, direct: c.data.direct || [] } : undefined };
     },
     pushOrder: (order) => create(`intake/${order.id}.json`, `order ${order.id.slice(0, 8)}`, order),
     push: ({ thumb, sent, error, hold, ...design }) => create(`designs/${design.id}.json`, `design ${design.id.slice(0, 8)}`, design),
@@ -62,6 +62,25 @@ export function createClient({ owner, repo, token }, fetchFn = (...a) => fetch(.
     /** בקשה ל-Raspberry Pi: לקרוא את המדפסות, או להשהות, להמשיך ולעצור. */
     control: (c) => create(`control/${c.id}.json`, 'control', c),
     printers: async () => (await read(`${base}/contents/printers.json`))?.data || null,
+    /** בקשה למחשב על קופה שנשלחה: קובצי STL, פתיחה בסלייסר או הדפסה ישירה. */
+    ask: (a) => create(`asks/${a.id}.json`, 'ask', a),
+    done: (id) => read(`${base}/contents/done/${id}.json`),
+    /** קובץ שהמחשב העלה, כפי שהוא (עד 100MB). */
+    async file(path) {
+      const res = await call(`${base}/contents/${path.split('/').map(encodeURIComponent).join('/')}`);
+      const info = await res.json();
+      const raw = await call(`${base}/git/blobs/${info.sha}`);
+      const { content } = await raw.json();
+      return { sha: info.sha, bytes: Uint8Array.from(atob(content.replace(/\s/g, '')), (c) => c.charCodeAt(0)) };
+    },
+    /** מוחק קובץ שנקרא, כדי ששמות לקוחות לא יישארו במאגר. */
+    async drop(path, sha) {
+      for (let i = 0; i < 5; i += 1) {
+        const res = await call(`${base}/contents/${path.split('/').map(encodeURIComponent).join('/')}`, { method: 'DELETE', body: JSON.stringify({ message: 'read', sha }) }, [404, 409]);
+        if (res.status !== 409) return;
+        await new Promise((ok) => setTimeout(ok, 400 * (i + 1)));
+      }
+    },
     answer: (id) => read(`${base}/contents/answers/${id}.json`),
     /** המחשב התחיל לקרוא את התיאור. null כל עוד לא. */
     progress: async (id) => (await read(`${base}/contents/progress/${id}.json`))?.data || null,

@@ -5,6 +5,7 @@ import { openShare } from './share.js';
 import { shrink } from './shrink.js';
 import { choose, partsOf } from './print-sheet.js';
 import { watchPrinters } from './printers.js';
+import { filesSheet } from './files.js';
 import { hold } from './transport.js';
 import { createClient } from './github.js';
 import { flush } from './outbox.js';
@@ -53,8 +54,11 @@ function row(d) {
           d.product && d.state ? h('button', { className: 'text', onclick: () => location.assign(`studio.html?d=${d.id}`) }, d.hold ? 'פתיחה' : 'עותק לעריכה') : null, ' ',
           h('button', { className: 'text', onclick: () => askRemove(d) }, 'מחיקה'))),
       d.hold ? h('button', { className: 'second', onclick: () => approved(d) }, 'הלקוח אישר, שליחה להדפסה')
-        : d.sent ? h('button', { className: 'second', onclick: () => printAgain(d) }, 'הדפסה נוספת') : null));
+        : d.sent ? h('button', { className: 'second', onclick: () => printAgain(d) }, 'הדפסה נוספת') : null,
+      d.sent && MADE.includes(jobOf(d.id)?.status) ? h('button', { className: 'second', onclick: () => filesSheet({ title: [d.name, d.title].filter(Boolean).join(', '), ref: { design: d.id }, prints: jobOf(d.id)?.prints }) }, 'קבצים והדפסה') : null));
 }
+/** במחשב כבר יש קובץ הדפסה */
+const MADE = ['ready', 'sent', 'printed'];
 
 const METAL = { 'זהב': 'gold', 'כסף': 'silver', 'נחושת': 'copper' };
 const STATE = { ready: ['sent', 'קובץ ההדפסה מוכן במחשב'], sent: ['sent', 'נפתח בסלייסר'], printed: ['sent', 'הודפס'] };
@@ -73,7 +77,8 @@ function itemRow(o) {
     o.problem ? h('p', { className: 'note' }, o.problem) : null, h('div', { className: 'go' }, h('span', { className: cls }, label)))];
   return h('div', {}, o.product ? h('a', { className: 'row', href: `studio.html?o=${encodeURIComponent(o.key)}` }, ...inside) : h('button', { className: 'row', onclick: () => openOrder(groupOf(o.key)) }, ...inside),
     mine?.hold ? h('button', { className: 'second', onclick: () => approved(mine) }, 'הלקוח אישר, שליחה להדפסה')
-      : ['sent', 'printed'].includes(o.status) && o.parts ? h('button', { className: 'second', onclick: () => printAgain(o) }, 'הדפסה נוספת') : null);
+      : ['sent', 'printed'].includes(o.status) && o.parts ? h('button', { className: 'second', onclick: () => printAgain(o) }, 'הדפסה נוספת') : null,
+    o.product && !mine?.hold && MADE.includes(o.status) ? h('button', { className: 'second', onclick: () => filesSheet({ title: [o.name, o.order].filter(Boolean).join(', '), ref: { order: o.key }, prints: o.prints }) }, 'קבצים והדפסה') : null);
 }
 function orderGroups() {
   const groups = new Map();

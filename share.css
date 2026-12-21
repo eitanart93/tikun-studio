@@ -24,3 +24,8 @@
 iframe.shots { position: fixed; inset: 0 auto auto 0; width: 390px; height: 700px; border: 0; opacity: .01; pointer-events: none; z-index: -1; }
 .pf input[type=text] { direction: rtl; text-align: right; }
 .pf select, .pf input[type=number] { display: block; width: 100%; height: 48px; box-sizing: border-box; margin-top: 6px; padding: 0 12px; border: 0; border-radius: 4px; background: #fbf6e9; color: #1c2138; font: inherit; font-size: 17px; }
+.pf h4 { margin: 22px 0 0; font-size: 17px; font-weight: 700; color: #efe6d6; }
+.pf .pf-pair { display: flex; gap: 12px; } .pf .pf-pair button { flex: 1; min-height: 48px; border: 1px solid rgba(227, 176, 124, .5); border-radius: 4px; }
+.pf .pf-print { width: 100%; text-align: right; background: none; border: 0; border-bottom: 1px solid rgba(239, 230, 214, .2); font-weight: 400; }
+.pf .pf-print:disabled, .pf .pf-pair button:disabled { opacity: .5; }
+.pf .pf-file { display: block; min-height: 44px; line-height: 44px; color: #e3b07c; overflow-wrap: anywhere; }
