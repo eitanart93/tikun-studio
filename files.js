@@ -4,6 +4,7 @@ import { getAuth, printSetup } from './store.js';
 import { createClient } from './github.js';
 
 const h = (tag, props = {}, ...kids) => { const n = Object.assign(document.createElement(tag), props); n.append(...kids.filter((k) => k != null)); return n; };
+const TYPES = { pdf: 'application/pdf', jpg: 'image/jpeg', png: 'image/png', webp: 'image/webp', zip: 'application/zip', html: 'text/html' };
 const SLOW = 40000, GIVE_UP = 15 * 60000;
 export const size = (n) => (n < 1e6 ? `${Math.max(1, Math.round(n / 1000))}KB` : `${(n / 1e6).toFixed(1)}MB`);
 
@@ -32,7 +33,7 @@ export async function fetchFiles(client, list) {
   const out = [];
   for (const f of list) {
     const { sha, bytes } = await client.file(f.path);
-    out.push(new File([bytes], f.name, { type: 'model/stl' }));
+    out.push(new File([bytes], f.name, { type: TYPES[f.name.split('.').pop()] || 'model/stl' }));
     await client.drop(f.path, sha).catch(() => {});
   }
   return out;

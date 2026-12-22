@@ -1,0 +1,32 @@
+<!doctype html>
+<html lang="he" dir="rtl">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'self'; style-src 'self'; font-src 'self'; img-src 'self' data:; connect-src 'self' https://api.github.com; worker-src 'self'; manifest-src 'self'; base-uri 'none'; form-action 'none'">
+<meta name="referrer" content="no-referrer">
+<meta name="robots" content="noindex, nofollow">
+<meta name="theme-color" content="#161c33">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
+<meta name="format-detection" content="telephone=no">
+<title>חשבוניות</title>
+<link rel="apple-touch-icon" href="icon-180.png">
+<link rel="stylesheet" href="home.css">
+<link rel="stylesheet" href="invoices.css">
+<script type="module" src="invoices.js"></script>
+</head>
+<body>
+<main>
+  <a class="back" href="./">חזרה</a>
+  <h1>חשבוניות</h1>
+  <label class="main pick" for="camera">סריקת חשבונית</label>
+  <input id="camera" type="file" accept="image/*" capture="environment">
+  <label class="second pick" for="files">העלאת תמונה או PDF</label>
+  <input id="files" type="file" accept="image/*,application/pdf" multiple>
+  <section id="queue" aria-live="polite"></section>
+  <section id="data" aria-live="polite"><p class="empty">טוען...</p></section>
+</main>
+<noscript>האפליקציה דורשת JavaScript.</noscript>
+</body>
+</html>

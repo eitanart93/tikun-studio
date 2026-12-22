@@ -21,9 +21,9 @@ export function detach(design, o) {
 export async function send(opened) {
   const design = detach(opened, orders().find((o) => o.key === opened.order)), parts = partsOf(opened), apart = design !== opened;
   if (parts?.length) {
-    const c = await choose({ title: 'שליחה להדפסה', note: apart ? 'ההזמנה הזאת כבר נשלחה למדפסת, ולכן תיפתח עבודה נוספת.' : '', parts, chosen: opened.printers });
+    const c = await choose({ title: 'שליחה להדפסה', note: apart ? 'ההזמנה הזאת כבר נשלחה למדפסת, ולכן תיפתח עבודה נוספת.' : '', parts, chosen: opened.printers, off: apart ? [] : opened.skip || null, none: 'שמירה בלי הדפסה' });
     if (!c) throw Object.assign(new Error('cancel'), { he: 'העיצוב לא נשלח. אפשר להמשיך לערוך.' });
-    design.printers = c.printers;
+    design.printers = c.printers; design.skip = c.skip;
   }
   save(design);
   finish(new URLSearchParams(location.search).get('d'), design.id); // טיוטה שהוכנה מתיאור

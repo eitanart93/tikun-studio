@@ -22,20 +22,23 @@ function open(...kids) { shown = null; sheet.replaceChildren(...kids.filter((k) 
 sheet.addEventListener('click', (e) => { if (e.target === sheet) sheet.close(); });
 
 const JOB = { new: ['wait', 'הגיע למחשב, הקובץ עוד לא מוכן'], ready: ['sent', 'קובץ ההדפסה מוכן במחשב'], sent: ['sent', 'נפתח בסלייסר'], printed: ['sent', 'הודפס'], packed: ['sent', 'נארז'] };
-const stateOf = (d) => (d.hold ? ['wait', 'אצל הלקוח, מחכה לאישור'] : d.sent ? JOB[jobOf(d.id)?.status] || ['wait', 'נשלח, מחכה למחשב'] : ['wait', sending ? 'נשלח כעת' : 'ממתין לשליחה']);
+/** only: החלקים שמודפסים, כשלא מדפיסים את כולם. רשימה ריקה: נשמר בלי להדפיס. */
+const NONE = ['sent', 'נשמר במחשב, בלי הדפסה'];
+const onlyLine = (x) => (x?.only?.length ? h('p', {}, `להדפסה: ${new Intl.ListFormat('he').format(x.only)} בלבד`) : null);
+const stateOf = (d) => (d.hold ? ['wait', 'אצל הלקוח, מחכה לאישור'] : d.sent && jobOf(d.id)?.only?.length === 0 ? NONE : d.sent ? JOB[jobOf(d.id)?.status] || ['wait', 'נשלח, מחכה למחשב'] : ['wait', sending ? 'נשלח כעת' : 'ממתין לשליחה']);
 const later = () => { render(); if (getAuth()) push(); };
-/** הלקוח אישר: בוחרים מדפסות ושולחים. */
+/** הלקוח אישר: בוחרים חלקים ומדפסות ושולחים. */
 async function approved(d) {
-  const parts = partsOf(d), c = parts?.length ? await choose({ title: 'שליחה להדפסה', parts, chosen: d.printers }) : {};
-  if (c) { approve(d.id, c.printers ? { printers: c.printers } : {}); later(); }
+  const parts = partsOf(d), c = parts?.length ? await choose({ title: 'שליחה להדפסה', parts, chosen: d.printers, off: d.skip || null, none: 'שמירה בלי הדפסה' }) : {};
+  if (c) { approve(d.id, c.printers ? { printers: c.printers, skip: c.skip } : {}); later(); }
 }
 /** הדפסה חוזרת היא עבודה חדשה במחשב, עם אותם כיתובים וצבעים. from: עיצוב שנשלח, או שורה של הזמנה. */
 async function printAgain(from) {
-  const c = await choose({ title: 'הדפסה נוספת', note: 'תיפתח עבודה חדשה עם אותם כיתובים וצבעים.', parts: partsOf(from), chosen: from.printers, qty: from.qty || 1 });
+  const c = await choose({ title: 'הדפסה נוספת', note: 'תיפתח עבודה חדשה עם אותם כיתובים וצבעים.', parts: partsOf(from), chosen: from.printers, off: [], qty: from.qty || 1 });
   if (!c) return;
-  const { order, orderName, hold: _, sent, error, key, parts, status, problem: __, ...rest } = from;
+  const { order, orderName, hold: _, sent, error, key, parts, status, problem: __, only, ...rest } = from;
   const d = key ? { name: rest.name, title: rest.product ? BOX[rest.product] : rest.title, product: rest.product, size: rest.size, color: rest.color, drawer: rest.drawer, state: rest.state, again: { order: key } } : { ...rest, again: order ? { order } : { design: from.id } };
-  try { save({ ...d, v: 1, id: crypto.randomUUID(), qty: c.qty, printers: c.printers, created: new Date().toISOString() }); } catch (e) { open(h('h3', {}, 'לא נשלח'), h('p', { className: 'err' }, e.he || 'העבודה לא נשמרה. נסו שוב.'), h('div', { className: 'foot' }, h('button', { className: 'text', onclick: () => sheet.close() }, 'סגירה'))); return; }
+  try { save({ ...d, v: 1, id: crypto.randomUUID(), qty: c.qty, printers: c.printers, skip: c.skip, created: new Date().toISOString() }); } catch (e) { open(h('h3', {}, 'לא נשלח'), h('p', { className: 'err' }, e.he || 'העבודה לא נשמרה. נסו שוב.'), h('div', { className: 'foot' }, h('button', { className: 'text', onclick: () => sheet.close() }, 'סגירה'))); return; }
   later();
 }
 
@@ -47,14 +50,14 @@ function row(d) {
       h('b', {}, d.name || d.title),
       h('p', {}, [d.name ? d.title : null, d.size, d.color, drawerOf(d), d.qty > 1 ? `${d.qty} יחידות` : null].filter(Boolean).join(', ')),
       texts(d).length ? h('p', { dir: 'auto' }, texts(d).join(', ')) : null,
-      note ? h('p', { className: 'note' }, note) : null,
+      d.sent ? onlyLine(jobOf(d.id)) : null, note ? h('p', { className: 'note' }, note) : null,
       h('div', { className: 'go' },
         h('span', { className: cls }, d.again ? `${label} (הדפסה נוספת)` : label),
         h('span', {},
           d.product && d.state ? h('button', { className: 'text', onclick: () => location.assign(`studio.html?d=${d.id}`) }, d.hold ? 'פתיחה' : 'עותק לעריכה') : null, ' ',
           h('button', { className: 'text', onclick: () => askRemove(d) }, 'מחיקה'))),
       d.hold ? h('button', { className: 'second', onclick: () => approved(d) }, 'הלקוח אישר, שליחה להדפסה')
-        : d.sent ? h('button', { className: 'second', onclick: () => printAgain(d) }, 'הדפסה נוספת') : null,
+        : d.sent ? h('button', { className: 'second', onclick: () => printAgain(d) }, jobOf(d.id)?.only?.length === 0 ? 'הדפסה' : 'הדפסה נוספת') : null,
       d.sent && MADE.includes(jobOf(d.id)?.status) ? h('button', { className: 'second', onclick: () => filesSheet({ title: [d.name, d.title].filter(Boolean).join(', '), ref: { design: d.id }, prints: jobOf(d.id)?.prints }) }, 'קבצים והדפסה') : null));
 }
 /** במחשב כבר יש קובץ הדפסה */
@@ -72,11 +75,11 @@ const thumb = (src) => (src ? h('img', { src, alt: '' }) : h('div', { className:
 const about = (o) => [...(o.product ? [o.size, o.color, drawerOf(o)] : (o.options || []).map(([, v]) => v)), o.qty > 1 ? `${o.qty} יחידות` : null].filter(Boolean).join(', ');
 function itemRow(o) {
   const mine = list().find((d) => d.order === o.key);
-  const [cls, label] = mine?.hold ? ['wait', 'אצל הלקוח, מחכה לאישור'] : mine && !mine.sent ? ['wait', 'ממתין לשליחה'] : STATE[o.status] || (mine ? ['sent', 'נשלח, מחכה ל-TIKUN OS'] : o.product ? ['wait', 'לבדיקה ושליחה'] : ['wait', 'פתוח']);
+  const [cls, label] = mine?.hold ? ['wait', 'אצל הלקוח, מחכה לאישור'] : mine && !mine.sent ? ['wait', 'ממתין לשליחה'] : o.only?.length === 0 ? NONE : STATE[o.status] || (mine ? ['sent', 'נשלח, מחכה ל-TIKUN OS'] : o.product ? ['wait', 'לבדיקה ושליחה'] : ['wait', 'פתוח']);
   const inside = [thumb(picOf(o)), h('div', {}, h('b', {}, o.product ? BOX[o.product] : o.title), h('p', {}, about(o)),
     o.texts?.length ? h('p', { dir: 'auto' }, o.texts.map(flat).join(', ')) : o.product ? h('p', {}, 'בלי כיתוב אישי') : null,
     o.paint ? h('p', { className: 'paint' }, 'לצביעה: ', h('bdi', {}, o.paint)) : null,
-    o.problem ? h('p', { className: 'note' }, o.problem) : null, h('div', { className: 'go' }, h('span', { className: cls }, label)))];
+    onlyLine(o), o.problem ? h('p', { className: 'note' }, o.problem) : null, h('div', { className: 'go' }, h('span', { className: cls }, label)))];
   return h('div', {}, o.product ? h('a', { className: 'row', href: `studio.html?o=${encodeURIComponent(o.key)}` }, ...inside) : h('button', { className: 'row', onclick: () => openOrder(groupOf(o.key)) }, ...inside),
     mine?.hold ? h('button', { className: 'second', onclick: () => approved(mine) }, 'הלקוח אישר, שליחה להדפסה')
       : ['sent', 'printed'].includes(o.status) && o.parts ? h('button', { className: 'second', onclick: () => printAgain(o) }, 'הדפסה נוספת') : null,
@@ -319,6 +322,7 @@ $('describe').onclick = () => describe();
 $('new-order').onclick = () => editOrder(formOf(null));
 $('people').onclick = people;
 $('printers').onclick = machines;
+$('invoices').onclick = () => location.assign('invoices.html');
 render();
 if (getAuth()) push();
 window.addEventListener('online', () => getAuth() && push());

@@ -60,7 +60,7 @@ dialog .steps .now { color: var(--ink); font-weight: 700; } dialog .steps .now::
 @keyframes beat { 50% { box-shadow: 0 0 0 6px rgba(227, 176, 124, .25); } }
 @media (prefers-reduced-motion: reduce) { dialog .steps .now::before { animation: none; } }
 #clock { font-variant-numeric: tabular-nums; }
-.more { display: grid; grid-template-columns: repeat(3, auto); justify-content: space-between; gap: 12px; margin-top: 4px; } .more button { min-height: 48px; color: var(--copper); font-weight: 600; }
+.more { display: grid; grid-template-columns: repeat(4, auto); justify-content: space-between; gap: 12px; margin-top: 4px; } .more button { min-height: 48px; color: var(--copper); font-weight: 600; }
 .order + .order { margin-top: 24px; }
 .order-head { display: flex; align-items: center; justify-content: space-between; gap: 12px; width: 100%; padding: 12px 0 8px; text-align: start; } .order-head b { display: block; font-size: 20px; overflow-wrap: anywhere; } .order-head > span > span { color: var(--soft); font-size: 15px; }
 .order .row { grid-template-columns: 64px minmax(0, 1fr); padding: 12px 0; } .order .row img, .order .row .blank { width: 64px; height: 64px; object-fit: cover; } .order .second { margin: 10px 0 14px; }

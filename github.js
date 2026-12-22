@@ -59,6 +59,9 @@ export function createClient({ owner, repo, token }, fetchFn = (...a) => fetch(.
     pushOrder: (order) => create(`intake/${order.id}.json`, `order ${order.id.slice(0, 8)}`, order),
     push: ({ thumb, sent, error, hold, ...design }) => create(`designs/${design.id}.json`, `design ${design.id.slice(0, 8)}`, design),
     pushBrief: (brief) => create(`briefs/${brief.id}.json`, `brief ${brief.id.slice(0, 8)}`, brief),
+    /** חשבוניות: צילום, קובץ או החלטה על ספק. המחשב מוחק אותם אחרי שקלט. */
+    pushReceipt: (r) => create(`receipts/${r.id}.json`, 'receipt', r),
+    invoices: async () => (await read(`${base}/contents/invoices.json`))?.data || null,
     /** בקשה ל-Raspberry Pi: לקרוא את המדפסות, או להשהות, להמשיך ולעצור. */
     control: (c) => create(`control/${c.id}.json`, 'control', c),
     printers: async () => (await read(`${base}/contents/printers.json`))?.data || null,
